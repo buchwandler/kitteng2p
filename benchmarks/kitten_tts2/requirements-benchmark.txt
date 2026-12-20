@@ -1,0 +1,2 @@
+# IPA comparison implementation pinned to the reviewed phonodist source commit.
+phonodist @ git+https://github.com/buchwandler/phonodist.git@8889ae888680454934e6ae84acc9de3f20530a67

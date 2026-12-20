@@ -1,0 +1,17 @@
+{"case_id":"en-basic","language":"en","text":"Hello, Ada! I saw 2 cats."}
+{"case_id":"de-basic","language":"de","text":"Hallo, Änne! Ich sehe 2 Katzen."}
+{"case_id":"es-basic","language":"es","text":"¡Hola, Ana! Veo 2 gatos."}
+{"case_id":"it-basic","language":"it","text":"Ciao, Ada! Vedo 2 gatti."}
+{"case_id":"pt-basic","language":"pt","text":"Olá, João! Vejo 2 gatos."}
+{"case_id":"ru-basic","language":"ru","text":"Привет, Аня! Я вижу 2 кота."}
+{"case_id":"hi-basic","language":"hi","text":"नमस्ते, रमा! मैंने २ बिल्लियाँ देखीं।"}
+{"case_id":"da-basic","language":"da","text":"Hej, Åse! Jeg så 2 katte."}
+{"case_id":"fi-basic","language":"fi","text":"Hei, Aino! Näin 2 kissaa."}
+{"case_id":"fr-basic","language":"fr","text":"Bonjour, Zoé! J'ai 2 chats."}
+{"case_id":"ja-basic","language":"ja","text":"こんにちは、葵！猫を2匹見ました。"}
+{"case_id":"ko-basic","language":"ko","text":"안녕, 민지! 고양이 2마리를 봤어."}
+{"case_id":"nl-basic","language":"nl","text":"Hallo, IJke! Ik zag 2 katten."}
+{"case_id":"sv-basic","language":"sv","text":"Hej, Åsa! Jag såg 2 katter."}
+{"case_id":"sw-basic","language":"sw","text":"Habari, Asha! Nimeona paka 2."}
+{"case_id":"tr-basic","language":"tr","text":"Merhaba, Işıl! 2 kedi gördüm."}
+{"case_id":"fr-combining","language":"fr","text":"Café, numéro 2, s'il vous plaît!"}
