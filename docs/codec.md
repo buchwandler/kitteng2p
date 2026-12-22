@@ -3,6 +3,10 @@
 The codec converts eSpeak phoneme text into the character IDs expected by the
 public KittenTTS v0.8 text-cleaner contract.
 
+This v0.8 codec is separate from the model-specific TTS 2 profiles. Use
+`KittenTTS2G2P` for TTS 2 so IDs are encoded with the selected family's
+vocabulary and folding rules.
+
 ## Stages
 
 ```text

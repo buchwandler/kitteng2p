@@ -164,6 +164,7 @@ class PhonemizeResult:
     dropped_symbols: tuple[str, ...] = ()
     pronunciation_trace: tuple[PronunciationTrace, ...] = ()
     diagnostics: tuple[PronunciationDiagnostic, ...] = ()
+    unpronounceable_words: tuple[str, ...] = ()
 
     @property
     def ids(self) -> tuple[int, ...]:

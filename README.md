@@ -1,13 +1,13 @@
 # kitteng2p
 
-Independent phoneme and token-ID frontend targeting the public KittenTTS v0.8
-text-cleaner contract.
+Independent phoneme and token-ID frontends for public KittenTTS v0.8 and Kitten TTS 2.
+The v0.8 API keeps its text-cleaner contract; TTS 2 profiles use each family's
+model-specific vocabulary, folds, and framing.
 
-`kitteng2p` turns prepared, speakable text into eSpeak phonemes, Kitten-prepared
-phoneme text, character IDs, and model framing `(0, *ids, 10, 0)`. It does not
-synthesize audio, load ONNX models, download voices, or perform written-to-spoken
-semantic normalization. Callers prepare dates, currencies, units, URLs, and
-abbreviations before phonemization.
+`kitteng2p` turns prepared, speakable text into phonemes and framed model IDs. It
+does not synthesize audio, load ONNX models, download voices, or perform
+written-to-spoken semantic normalization. Callers prepare dates, currencies,
+units, URLs, abbreviations, and English normalization before phonemization.
 
 The package has a flat layout and uses `setuptools-scm` for dynamic versioning.
 
@@ -44,6 +44,37 @@ print(result.dropped_symbols)
 
 The result's `token_ids` already include model framing. The convenience
 functions `phonemes()` and `phoneme_ids()` create and close a temporary frontend.
+
+## Kitten TTS 2 profiles
+
+The package includes the G2P profile metadata and phoneme vocabularies for the
+supported Kitten TTS 2 families. Nano and Pico use v1 folding and support
+English, German, Spanish, French, Hindi, Italian, Portuguese, and Russian. Mini
+uses v2 folding and supports Danish, German, English, Spanish, Finnish, French,
+Hindi, Italian, Japanese, Korean, Dutch, Portuguese, Russian, Swedish, Swahili,
+and Turkish. `load_tts2_profile(family, language)` exposes the packaged model
+vocabulary, eSpeak language mapping, and `(0, *ids, 10, 0)` framing contract.
+
+KittenSynth owns synthesis models, voice aliases, and English raw-text
+normalization. `kitteng2p` accepts already prepared text and owns the TTS 2 G2P
+profiles and vocabularies.
+
+Use the model-specific TTS 2 frontend when selecting a Nano, Pico, or Mini
+profile:
+
+```python
+from kitteng2p import KittenTTS2G2P
+
+with KittenTTS2G2P("mini", "ja") as g2p:
+    result = g2p.phonemize_prepared("準備済みのテキスト")
+
+print(result.phonemes)
+print(result.token_ids)
+print(result.dropped_symbols)
+```
+
+This API accepts prepared text. KittenSynth owns and applies English raw-text
+normalization before calling it.
 
 ## G2Lex sources and occurrence context
 

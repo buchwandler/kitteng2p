@@ -16,6 +16,8 @@ from .codec import (
 from .config import KittenG2PConfig
 from .errors import BackendUnavailableError, KittenG2PError, PhonemizationError
 from .lexicons import discover_lexicons, inspect_g2lex_file
+from .profiles import KittenTTS2Profile, load_tts2_profile
+from .tts2 import KittenTTS2G2P
 from .types import (
     G2LexFileInspection,
     G2LexFileRef,
@@ -42,6 +44,7 @@ __all__ = [
     "G2LexFileRef",
     "KittenG2P",
     "KittenG2PConfig",
+    "KittenTTS2G2P",
     "KittenG2PError",
     "LexiconDiscoveryResult",
     "LinguisticToken",
@@ -61,5 +64,7 @@ __all__ = [
     "phoneme_ids",
     "phonemes",
     "phonemize_prepared",
+    "KittenTTS2Profile",
+    "load_tts2_profile",
     "prepare_phoneme_text",
 ]

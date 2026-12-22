@@ -2,6 +2,28 @@
 
 `kitteng2p` is the Kitten-specific frontend between prepared text and KittenTTS input IDs. It owns source selection and occurrence-level pronunciation decisions without depending on KittenSynth or VoiceRender.
 
+## Kitten TTS 2 profiles
+
+The package includes the model-specific G2P profile metadata and phoneme
+vocabularies used by KittenSynth's supported TTS 2 families. Nano and Pico use
+v1 folding and the v1 vocabulary for English, German, Spanish, French, Hindi,
+Italian, Portuguese, and Russian. Mini uses v2 folding and the v2 vocabulary
+for Danish, German, English, Spanish, Finnish, French, Hindi, Italian, Japanese,
+Korean, Dutch, Portuguese, Russian, Swedish, Swahili, and Turkish. Each profile
+maps the model language to its eSpeak voice and declares the shared frame
+`(0, *ids, 10, 0)`. The v1/v2 fold sets and vocabulary are model assets, not
+runtime dependencies on Misaki or kokorog2p.
+
+`kitteng2p` owns these G2P profiles and vocabularies. KittenSynth continues to
+own synthesis models, voice aliases, and English raw-text normalization. The
+normalization runs before calling the prepared-text G2P API.
+
+The TTS 2 fold mappings are adapted from KittenML's `phonemize_multi.py` and
+`phonemize_v2.py` training frontends (Apache-2.0). The runtime uses
+`espeakng-runtime` and reuses `g2lex`/`lexphon` for optional pronunciation
+sources. `kitteng2p` applies the model-specific folding and vocabulary encoding;
+it has no Misaki or kokorog2p runtime dependency.
+
 ```text
 prepared text + optional linguistic tokens / request-local IPA spans
        |
@@ -28,6 +50,10 @@ explicit span -> ordered local G2Lex files -> ordered named Lexphon sources
                            v
                     tuple[int, ...]
 ```
+
+For TTS 2, `KittenTTS2G2P` uses the selected profile's eSpeak voice, applies the
+family's v1/v2 folds, encodes directly with that family's packaged vocabulary,
+and adds the model frame. It does not pass TTS 2 IDs through the v0.8 codec.
 
 With no selected lexicons, tokens, or explicit overrides, the original whole-request eSpeak path is retained. Catalog discovery is metadata-only; named data is provisioned only when selected and allowed by the configured data policy. Local files are explicit paths, validated by content hash, logical hash, locale, and IPA encoding. No filesystem scan is performed.
 

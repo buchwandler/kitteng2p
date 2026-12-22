@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "framing": {
+    "prefix_id": 0,
+    "suffix_ids": [10, 0]
+  },
+  "families": {
+    "nano": {
+      "phonemizer_version": "v1",
+      "vocabulary": "vocab_v1.json",
+      "languages": {
+        "en": "en-us",
+        "de": "de",
+        "es": "es",
+        "fr": "fr-fr",
+        "hi": "hi",
+        "it": "it",
+        "pt": "pt-br",
+        "ru": "ru"
+      }
+    },
+    "pico": {
+      "phonemizer_version": "v1",
+      "vocabulary": "vocab_v1.json",
+      "languages": {
+        "en": "en-us",
+        "de": "de",
+        "es": "es",
+        "fr": "fr-fr",
+        "hi": "hi",
+        "it": "it",
+        "pt": "pt-br",
+        "ru": "ru"
+      }
+    },
+    "mini": {
+      "phonemizer_version": "v2",
+      "vocabulary": "vocab_v2.json",
+      "languages": {
+        "da": "da",
+        "de": "de",
+        "en": "en-us",
+        "es": "es",
+        "fi": "fi",
+        "fr": "fr-fr",
+        "hi": "hi",
+        "it": "it",
+        "ja": "ja",
+        "ko": "ko",
+        "nl": "nl",
+        "pt": "pt-br",
+        "ru": "ru",
+        "sv": "sv",
+        "sw": "sw",
+        "tr": "tr"
+      }
+    }
+  }
+}

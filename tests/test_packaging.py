@@ -15,7 +15,10 @@ def test_distribution_metadata_contract():
     assert project["name"] == "kitteng2p"
     assert project["requires-python"] == ">=3.10"
     assert project["dynamic"] == ["version"]
-    assert data["tool"]["setuptools"]["package-data"]["kitteng2p"] == ["py.typed"]
+    assert data["tool"]["setuptools"]["package-data"]["kitteng2p"] == [
+        "py.typed",
+        "data/tts2/*.json",
+    ]
     assert project["scripts"]["kitteng2p"] == "kitteng2p.__main__:main"
 
     runtime = [Requirement(value) for value in project["dependencies"]]

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from .backends.base import PhonemeBackend
@@ -143,6 +143,7 @@ def _normalize_overrides(
     | None,
     language: str,
     tokens: tuple[LinguisticToken, ...],
+    allowed_symbols: Collection[str] | None = None,
 ) -> tuple[PronunciationOverride, ...]:
     if values is None:
         return ()
@@ -177,28 +178,42 @@ def _normalize_overrides(
                 f"pronunciation override span [{override.start}, {override.end}) must cover "
                 "one or more complete source words"
             )
-        _validate_ipa(override.phonemes, text[override.start : override.end], "explicit override")
+        _validate_ipa(
+            override.phonemes,
+            text[override.start : override.end],
+            "explicit override",
+            allowed_symbols,
+        )
         previous_end = override.end
     return tuple(overrides)
 
 
-def _validate_ipa(phonemes: str, source_text: str, source_name: str) -> str:
+def _validate_ipa(
+    phonemes: str,
+    source_text: str,
+    source_name: str,
+    allowed_symbols: Collection[str] | None = None,
+) -> str:
     value = phonemes.strip()
+    symbols = SYMBOL_TO_ID if allowed_symbols is None else allowed_symbols
     for symbol in value:
-        if not symbol.isspace() and symbol not in SYMBOL_TO_ID:
+        if not symbol.isspace() and symbol not in symbols:
             raise ValueError(
                 f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
                 f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
             )
-    prepared = prepare_phoneme_text(value)
-    _ids, dropped = encode_phonemes(prepared)
-    if dropped:
-        symbol = dropped[0]
-        raise ValueError(
-            f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
-            f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
-        )
-    if not prepared:
+    if allowed_symbols is None:
+        prepared = prepare_phoneme_text(value)
+        _ids, dropped = encode_phonemes(prepared)
+        if dropped:
+            symbol = dropped[0]
+            raise ValueError(
+                f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
+                f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
+            )
+        if not prepared:
+            raise ValueError(f"Pronunciation for {source_text!r} from {source_name!r} is empty")
+    elif not value:
         raise ValueError(f"Pronunciation for {source_text!r} from {source_name!r} is empty")
     return value
 
@@ -300,18 +315,18 @@ class KittenG2P:
         config: KittenG2PConfig | None = None,
         *,
         backend: PhonemeBackend | None = None,
+        backend_language: str | None = None,
+        phoneme_symbols: Collection[str] | None = None,
     ) -> None:
         """Create a frontend and initialize its owned backend if needed.
 
-        Parameters
-        ----------
-        config:
-            Language, runtime mode, and optional eSpeak paths and timeout.
-        backend:
-            Optional caller-owned backend. Injected backends are not closed by
-            this instance.
+        ``backend_language`` can select a backend voice independently of the
+        configured lexicon language. ``phoneme_symbols`` validates overrides
+        against a model-specific inventory instead of the Kitten v0.8 codec.
         """
         self.config = config or KittenG2PConfig()
+        self._backend_language = backend_language or self.config.language
+        self._phoneme_symbols = frozenset(phoneme_symbols) if phoneme_symbols is not None else None
         self._owns_backend = backend is None
         if backend is None:
             from .backends.espeak import EspeakBackend
@@ -369,7 +384,11 @@ class KittenG2P:
 
         aligned_tokens = _normalize_tokens(text, tokens)
         overrides = _normalize_overrides(
-            text, pronunciation_overrides, self.config.language, aligned_tokens
+            text,
+            pronunciation_overrides,
+            self.config.language,
+            aligned_tokens,
+            self._phoneme_symbols,
         )
         if not self._lexicon_sources and not overrides and not tokens:
             return self._phonemize_legacy(text)
@@ -378,7 +397,10 @@ class KittenG2P:
         explicitly_covered: set[tuple[int, int]] = set()
         for override in overrides:
             value = _validate_ipa(
-                override.phonemes, text[override.start : override.end], "explicit override"
+                override.phonemes,
+                text[override.start : override.end],
+                "explicit override",
+                self._phoneme_symbols,
             )
             choices.append(
                 (
@@ -423,7 +445,9 @@ class KittenG2P:
                     break
             if selected is not None:
                 source, pronunciation, selector = selected
-                pronunciation = _validate_ipa(pronunciation, token.text, source.source_name)
+                pronunciation = _validate_ipa(
+                    pronunciation, token.text, source.source_name, self._phoneme_symbols
+                )
                 reason = (
                     f"selected {selector} entry from {source.source_type} source"
                     if selector
@@ -449,7 +473,9 @@ class KittenG2P:
                     )
                 )
             elif context is not None:
-                pronunciation = _validate_ipa(context.phonemes, token.text, "context-rule")
+                pronunciation = _validate_ipa(
+                    context.phonemes, token.text, "context-rule", self._phoneme_symbols
+                )
                 choices.append(
                     (
                         token.start,
@@ -505,7 +531,7 @@ class KittenG2P:
             fallback = text[cursor:start]
             if fallback.strip():
                 generated = _preserve_punctuation(
-                    fallback, self.backend.phonemize(fallback, language=self.config.language)
+                    fallback, self.backend.phonemize(fallback, language=self._backend_language)
                 )
                 if generated:
                     pieces.append(generated)
@@ -515,7 +541,7 @@ class KittenG2P:
         fallback = text[cursor:]
         if fallback.strip():
             generated = _preserve_punctuation(
-                fallback, self.backend.phonemize(fallback, language=self.config.language)
+                fallback, self.backend.phonemize(fallback, language=self._backend_language)
             )
             if generated:
                 pieces.append(generated)
@@ -533,7 +559,7 @@ class KittenG2P:
         )
 
     def _phonemize_legacy(self, text: str) -> PhonemizeResult:
-        raw = self.backend.phonemize(text, language=self.config.language)
+        raw = self.backend.phonemize(text, language=self._backend_language)
         prepared = prepare_phoneme_text(raw)
         ids, dropped = encode_phonemes(prepared)
         return PhonemizeResult(

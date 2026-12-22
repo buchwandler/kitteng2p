@@ -61,7 +61,7 @@ where = ["."]
 include = ["kitteng2p*"]
 
 [tool.setuptools.package-data]
-kitteng2p = ["py.typed"]
+kitteng2p = ["py.typed", "data/tts2/*.json"]
 
 [tool.setuptools_scm]
 fallback_version = "0.1.dev0"

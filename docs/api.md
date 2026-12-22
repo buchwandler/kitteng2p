@@ -7,6 +7,16 @@
    :members:
 ```
 
+## Kitten TTS 2 frontend
+
+```{eval-rst}
+.. autoclass:: kitteng2p.KittenTTS2G2P
+   :members:
+.. autoclass:: kitteng2p.KittenTTS2Profile
+   :members:
+.. autofunction:: kitteng2p.load_tts2_profile
+```
+
 ## Configuration
 
 ```{eval-rst}
@@ -50,7 +60,7 @@ Linguistic tokens are optional source-aligned annotations; they do not define or
 
 ```{eval-rst}
 .. autoclass:: kitteng2p.PhonemizeResult
-   :members: ids, pronunciation_trace, diagnostics
+   :members: ids, pronunciation_trace, diagnostics, unpronounceable_words
    :exclude-members: text, raw_phonemes, phonemes, token_ids, language, dropped_symbols
 ```
 
