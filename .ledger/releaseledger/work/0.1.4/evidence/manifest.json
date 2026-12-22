@@ -1,0 +1,55 @@
+{
+  "candidate_count": 2,
+  "candidates": [
+    {
+      "additions": 1802,
+      "deletions": 0,
+      "patch_file": "bb41d8ff73ee3ebb0869ada43e537c92b33d4fda.patch",
+      "patch_sha256": "fc3e64a243c0c1bfb36e0d7e397f5df294467c458416c34ddd690c3bee581156",
+      "paths": [
+        ".ledger/conceptledger/.ledger-project.toml",
+        ".ledger/conceptledger/config.toml",
+        ".ledger/ledger.toml",
+        ".ledger/planledger/.ledger-project.toml",
+        ".ledger/planledger/config.toml",
+        "benchmarks/__init__.py",
+        "benchmarks/kitten_tts2/README.md",
+        "benchmarks/kitten_tts2/__init__.py",
+        "benchmarks/kitten_tts2/common.py",
+        "benchmarks/kitten_tts2/compare.py",
+        "benchmarks/kitten_tts2/corpus.jsonl",
+        "benchmarks/kitten_tts2/ipa.py",
+        "benchmarks/kitten_tts2/requirements-benchmark.txt",
+        "benchmarks/kitten_tts2/requirements-reference.txt",
+        "benchmarks/kitten_tts2/run_candidate.py",
+        "benchmarks/kitten_tts2/run_reference.py",
+        "tests/test_frontend_benchmark.py"
+      ],
+      "sha": "bb41d8ff73ee3ebb0869ada43e537c92b33d4fda",
+      "short_sha": "bb41d8f",
+      "source_ref": "git:bb41d8ff73ee3ebb0869ada43e537c92b33d4fda"
+    },
+    {
+      "additions": 5,
+      "deletions": 5,
+      "patch_file": "6dcd2e5a4639f71b9dcdacd5b227eba498c329ea.patch",
+      "patch_sha256": "9d6fd774a8c4a2f65064bc1b5e350a63be2a105f1c61257becb66f55ebe30ace",
+      "paths": [
+        "benchmarks/kitten_tts2/README.md",
+        "benchmarks/kitten_tts2/requirements-benchmark.txt"
+      ],
+      "sha": "6dcd2e5a4639f71b9dcdacd5b227eba498c329ea",
+      "short_sha": "6dcd2e5",
+      "source_ref": "git:6dcd2e5a4639f71b9dcdacd5b227eba498c329ea"
+    }
+  ],
+  "git_base_ref": "f1f001ca2dffef51d25369de1fc1001bb247faea",
+  "git_base_sha": "f1f001ca2dffef51d25369de1fc1001bb247faea",
+  "git_head_ref": "6dcd2e5a4639f71b9dcdacd5b227eba498c329ea",
+  "git_head_sha": "6dcd2e5a4639f71b9dcdacd5b227eba498c329ea",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.1.4",
+  "schema_version": 1
+}

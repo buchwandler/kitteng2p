@@ -76,18 +76,22 @@ def capture_records(
 ) -> list[dict[str, Any]]:
     """Capture candidate rows while retaining raw, prepared, and legacy ID values."""
     run_id = uuid.uuid4().hex
-    run_provenance = provenance if provenance is not None else {
-        "package": "kitteng2p",
-        "package_version": _distribution_version("kitteng2p"),
-        "backend": "KittenG2P default eSpeak backend",
-        "codec_contract": LEGACY_ID_CONTRACT,
-        "dependencies": {
-            name: _distribution_version(name)
-            for name in ("espeakng-runtime", "g2lex", "lexphon")
-        },
-        "python": sys.version,
-        "platform": platform.platform(),
-    }
+    run_provenance = (
+        provenance
+        if provenance is not None
+        else {
+            "package": "kitteng2p",
+            "package_version": _distribution_version("kitteng2p"),
+            "backend": "KittenG2P default eSpeak backend",
+            "codec_contract": LEGACY_ID_CONTRACT,
+            "dependencies": {
+                name: _distribution_version(name)
+                for name in ("espeakng-runtime", "g2lex", "lexphon")
+            },
+            "python": sys.version,
+            "platform": platform.platform(),
+        }
+    )
     sessions: dict[str, CandidateSession] = {}
     session_errors: dict[str, Exception] = {}
     results: list[dict[str, Any]] = []

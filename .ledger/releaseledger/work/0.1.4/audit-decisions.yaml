@@ -1,0 +1,40 @@
+rows:
+  - sha: bb41d8ff73ee3ebb0869ada43e537c92b33d4fda
+    inspected: false
+    inspected_paths:
+      - .ledger/conceptledger/.ledger-project.toml
+      - .ledger/conceptledger/config.toml
+      - .ledger/ledger.toml
+      - .ledger/planledger/.ledger-project.toml
+      - .ledger/planledger/config.toml
+      - benchmarks/__init__.py
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/__init__.py
+      - benchmarks/kitten_tts2/common.py
+      - benchmarks/kitten_tts2/compare.py
+      - benchmarks/kitten_tts2/corpus.jsonl
+      - benchmarks/kitten_tts2/ipa.py
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+      - benchmarks/kitten_tts2/requirements-reference.txt
+      - benchmarks/kitten_tts2/run_candidate.py
+      - benchmarks/kitten_tts2/run_reference.py
+      - tests/test_frontend_benchmark.py
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false
+  - sha: 6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+    inspected: false
+    inspected_paths:
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

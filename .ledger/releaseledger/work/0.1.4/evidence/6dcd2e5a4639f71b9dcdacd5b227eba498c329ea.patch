@@ -1,0 +1,41 @@
+ benchmarks/kitten_tts2/README.md                  | 6 +++---
+ benchmarks/kitten_tts2/requirements-benchmark.txt | 4 ++--
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/benchmarks/kitten_tts2/README.md b/benchmarks/kitten_tts2/README.md
+index 8ba883f..98dbcaf 100644
+--- a/benchmarks/kitten_tts2/README.md
++++ b/benchmarks/kitten_tts2/README.md
+@@ -20,7 +20,7 @@ Source records:
+
+ ## Isolated environments and provisioning
+
+-Use distinct environments. The reference package declares a broad dependency set, including PyTorch, even though the benchmark only calls the text frontend. That dependency is confined to the reference environment. The candidate environment installs this repository and the pinned phonodist implementation only.
++Use distinct environments. The reference package declares a broad dependency set, including PyTorch, even though the benchmark only calls the text frontend. That dependency is confined to the reference environment. The candidate environment installs this repository and the phonodist v0.1.2 release only.
+
+ ```bash
+ python -m venv .venv-kitten-reference
+@@ -85,7 +85,7 @@ The scoring conversion records every change and keeps the original model string.
+
+ - [Pinned shared Kitten Mini frontend implementation](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/kittenml/kittentts2_tiny/frontend/__init__.py)
+ - [Pinned Kitten Mini phonemizer v2](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/kittenml/kittentts2_tiny/frontend/phonemize_v2.py)
+-- [phonodist IPA comparison contract](https://github.com/buchwandler/phonodist/blob/8889ae888680454934e6ae84acc9de3f20530a67/docs/COMPARISON.md)
++- [phonodist v0.1.2 IPA comparison contract](https://github.com/buchwandler/phonodist/blob/v0.1.2/docs/COMPARISON.md)
+
+ The benchmark does not add Misaki, PyTorch, synthesis, model downloads, voice selection, audio comparison, multilingual production support, API changes, or a distance threshold to KittenG2P. Frontend and BART decisions are deferred until the measurements are reviewed.
+
+@@ -113,4 +113,4 @@ env PYTHONPATH=../phonodist python -m benchmarks.kitten_tts2.compare \
+   --output /tmp/kitteng2p-mini-report.json
+ ```
+
+-The comparison used the sibling phonodist checkout at `8889ab888680454934e6ae84acc9de3f20530a67`. Re-run in the separately provisioned pinned reference environment before interpreting any phoneme or feature-distance result.
++The comparison used the sibling phonodist checkout at commit `8889ab888680454934e6ae84acc9de3f20530a67`, which corresponds to the v0.1.2 release tag. The benchmark requirements use the published `phonodist==0.1.2` release. Re-run in the separately provisioned pinned reference environment before interpreting any phoneme or feature-distance result.
+diff --git a/benchmarks/kitten_tts2/requirements-benchmark.txt b/benchmarks/kitten_tts2/requirements-benchmark.txt
+index 76e3423..da61ef6 100644
+--- a/benchmarks/kitten_tts2/requirements-benchmark.txt
++++ b/benchmarks/kitten_tts2/requirements-benchmark.txt
+@@ -1,2 +1,2 @@
+-# IPA comparison implementation pinned to the reviewed phonodist source commit.
+-phonodist @ git+https://github.com/buchwandler/phonodist.git@8889ae888680454934e6ae84acc9de3f20530a67
++# IPA comparison implementation pinned to the published phonodist v0.1.2 release.
++phonodist==0.1.2

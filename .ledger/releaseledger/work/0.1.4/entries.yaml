@@ -1,0 +1,55 @@
+schema: releaseledger.entry-batch.v1
+operation: create
+schema_version: 1
+object_type: release_entry_batch
+release_version: 0.1.4
+git_base_ref: f1f001ca2dffef51d25369de1fc1001bb247faea
+git_base_sha: f1f001ca2dffef51d25369de1fc1001bb247faea
+git_head_ref: 6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+git_head_sha: 6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+git_object_format: sha1
+include_merges: nontrivial
+entries:
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:bb41d8ff73ee3ebb0869ada43e537c92b33d4fda
+    paths:
+      - .ledger/conceptledger/.ledger-project.toml
+      - .ledger/conceptledger/config.toml
+      - .ledger/ledger.toml
+      - .ledger/planledger/.ledger-project.toml
+      - .ledger/planledger/config.toml
+      - benchmarks/__init__.py
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/__init__.py
+      - benchmarks/kitten_tts2/common.py
+      - benchmarks/kitten_tts2/compare.py
+      - benchmarks/kitten_tts2/corpus.jsonl
+      - benchmarks/kitten_tts2/ipa.py
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+      - benchmarks/kitten_tts2/requirements-reference.txt
+      - benchmarks/kitten_tts2/run_candidate.py
+      - benchmarks/kitten_tts2/run_reference.py
+      - tests/test_frontend_benchmark.py
+    sources:
+      - git:bb41d8ff73ee3ebb0869ada43e537c92b33d4fda
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"
+  - kind: added
+    summary: ""
+    status: draft
+    source_refs:
+      - git:6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+    paths:
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+    sources:
+      - git:6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+    prs: []
+    issues: []
+    contributors:
+      - "@holgern"

@@ -1,0 +1,62 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 1
+release_version: 0.1.4
+git_base_ref: v0.1.3
+git_base_sha: f1f001ca2dffef51d25369de1fc1001bb247faea
+git_head_ref: HEAD
+git_head_sha: 6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+git_range: f1f001ca2dffef51d25369de1fc1001bb247faea..6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+commit_count: 2
+rows:
+  - sha: bb41d8ff73ee3ebb0869ada43e537c92b33d4fda
+    source_ref: git:bb41d8ff73ee3ebb0869ada43e537c92b33d4fda
+    short_sha: bb41d8f
+    changed_paths:
+      - .ledger/conceptledger/.ledger-project.toml
+      - .ledger/conceptledger/config.toml
+      - .ledger/ledger.toml
+      - .ledger/planledger/.ledger-project.toml
+      - .ledger/planledger/config.toml
+      - benchmarks/__init__.py
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/__init__.py
+      - benchmarks/kitten_tts2/common.py
+      - benchmarks/kitten_tts2/compare.py
+      - benchmarks/kitten_tts2/corpus.jsonl
+      - benchmarks/kitten_tts2/ipa.py
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+      - benchmarks/kitten_tts2/requirements-reference.txt
+      - benchmarks/kitten_tts2/run_candidate.py
+      - benchmarks/kitten_tts2/run_reference.py
+      - tests/test_frontend_benchmark.py
+    stats:
+      files_changed: 17
+      insertions: 1802
+      deletions: 0
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: benchmark for kitten tts 2 added"
+  - sha: 6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+    source_ref: git:6dcd2e5a4639f71b9dcdacd5b227eba498c329ea
+    short_sha: 6dcd2e5
+    changed_paths:
+      - benchmarks/kitten_tts2/README.md
+      - benchmarks/kitten_tts2/requirements-benchmark.txt
+    stats:
+      files_changed: 2
+      insertions: 5
+      deletions: 5
+    inspected: false
+    inspected_paths: []
+    observed_behavior: ""
+    public_impact: unknown
+    decision: needs_review
+    stale: false
+    evidence_subject: "feat: update benchmark"

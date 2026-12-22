@@ -291,9 +291,7 @@ def test_ipa_conversion_reports_unknown_symbols_as_unscored():
 
     assert converted.status == "unscored"
     assert converted.ipa is None
-    assert converted.unsupported_symbols == (
-        {"offset": 1, "symbol": "⌘", "codepoint": "U+2318"},
-    )
+    assert converted.unsupported_symbols == ({"offset": 1, "symbol": "⌘", "codepoint": "U+2318"},)
     assert "evidence-backed" in converted.reason
 
 

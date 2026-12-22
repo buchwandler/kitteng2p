@@ -155,7 +155,6 @@ def _load_pinned_frontend(cache_dir: Path | None) -> tuple[Frontend, dict[str, A
         "phonemizer": config["phonemizer"],
         "languages": sorted(config["languages"]),
         "model_config": str(config_path),
-
         "vocabulary_sha256": vocab_digest,
         "vocabulary_entries": len(vocab),
         "token_framing": {

@@ -1,0 +1,1925 @@
+ .ledger/conceptledger/.ledger-project.toml        |   6 +
+ .ledger/conceptledger/config.toml                 |   2 +
+ .ledger/ledger.toml                               |  11 +
+ .ledger/planledger/.ledger-project.toml           |   6 +
+ .ledger/planledger/config.toml                    |  14 +
+ benchmarks/__init__.py                            |   1 +
+ benchmarks/kitten_tts2/README.md                  | 116 +++++
+ benchmarks/kitten_tts2/__init__.py                |   1 +
+ benchmarks/kitten_tts2/common.py                  |  78 ++++
+ benchmarks/kitten_tts2/compare.py                 | 441 ++++++++++++++++++
+ benchmarks/kitten_tts2/corpus.jsonl               |  17 +
+ benchmarks/kitten_tts2/ipa.py                     | 107 +++++
+ benchmarks/kitten_tts2/requirements-benchmark.txt |   2 +
+ benchmarks/kitten_tts2/requirements-reference.txt |   3 +
+ benchmarks/kitten_tts2/run_candidate.py           | 168 +++++++
+ benchmarks/kitten_tts2/run_reference.py           | 287 ++++++++++++
+ tests/test_frontend_benchmark.py                  | 542 ++++++++++++++++++++++
+ 17 files changed, 1802 insertions(+)
+
+diff --git a/.ledger/conceptledger/.ledger-project.toml b/.ledger/conceptledger/.ledger-project.toml
+new file mode 100644
+index 0000000..628410b
+--- /dev/null
++++ b/.ledger/conceptledger/.ledger-project.toml
+@@ -0,0 +1,6 @@
++schema_version = 1
++layout_version = 3
++project_uuid = "70f3e096-e429-4e92-a782-995807e63179"
++tool = "conceptledger"
++mount = "config"
++storage = "project"
+diff --git a/.ledger/conceptledger/config.toml b/.ledger/conceptledger/config.toml
+new file mode 100644
+index 0000000..2aca35d
+--- /dev/null
++++ b/.ledger/conceptledger/config.toml
+@@ -0,0 +1,2 @@
++schema_version = 1
++concept_schema_version = 1
+diff --git a/.ledger/ledger.toml b/.ledger/ledger.toml
+index 15486a2..19392fa 100644
+--- a/.ledger/ledger.toml
++++ b/.ledger/ledger.toml
+@@ -22,3 +22,14 @@ storage = "project"
+
+ [ledgers.releaseledger.mounts.indexes]
+ storage = "cache"
++
++[ledgers.conceptledger.mounts.data]
++storage = "external"
++root = "../ledger"
++
++[ledgers.conceptledger.mounts.work]
++storage = "cache"
++
++[ledgers.planledger.mounts.data]
++storage = "external"
++root = "../ledger"
+diff --git a/.ledger/planledger/.ledger-project.toml b/.ledger/planledger/.ledger-project.toml
+new file mode 100644
+index 0000000..302c59c
+--- /dev/null
++++ b/.ledger/planledger/.ledger-project.toml
+@@ -0,0 +1,6 @@
++schema_version = 1
++layout_version = 3
++project_uuid = "70f3e096-e429-4e92-a782-995807e63179"
++tool = "planledger"
++mount = "config"
++storage = "project"
+diff --git a/.ledger/planledger/config.toml b/.ledger/planledger/config.toml
+new file mode 100644
+index 0000000..182bd9e
+--- /dev/null
++++ b/.ledger/planledger/config.toml
+@@ -0,0 +1,14 @@
++config_version = 1
++
++[ledger]
++code = "pl"
++name = "planledger"
++
++[prompt_profiles.planning_workshop]
++enabled = true
++activation = "always"
++question_policy = "ask_one_at_a_time"
++codebase_first = true
++include_recommended_answer = true
++max_required_questions = 10
++required_question_topics = ["scope", "tests", "rollback", "risks"]
+diff --git a/benchmarks/__init__.py b/benchmarks/__init__.py
+new file mode 100644
+index 0000000..63be840
+--- /dev/null
++++ b/benchmarks/__init__.py
+@@ -0,0 +1 @@
++"""Project benchmark packages."""
+diff --git a/benchmarks/kitten_tts2/README.md b/benchmarks/kitten_tts2/README.md
+new file mode 100644
+index 0000000..8ba883f
+--- /dev/null
++++ b/benchmarks/kitten_tts2/README.md
+@@ -0,0 +1,116 @@
++# Kitten TTS 2 Mini frontend benchmark
++
++This isolated benchmark compares the phoneme strings produced by the official Kitten TTS 2 Mini frontend with KittenG2P. It does not generate audio, change the production API, or set a pronunciation-quality threshold. Reference and candidate runners are intended to run in separate virtual environments so the upstream model stack and its dependencies do not enter the KittenG2P runtime dependency set.
++
++## Pinned reference and licensing
++
++The reference source is `KittenML/KittenTTS` at code commit `7dbd28f8d5183a2c1657675977813c91fb6d2c0c`. The model/configuration snapshot is `KittenML/kitten-tts-2-mini` at model commit `8e89ae2a718ee4bb893c67d67657e520e6112faf`. The pinned model card identifies the 16 language codes as `en`, `de`, `es`, `it`, `pt`, `ru`, `hi`, `da`, `fi`, `fr`, `ja`, `ko`, `nl`, `sv`, `sw`, and `tr`, and its config selects phonemizer `v2`.
++
++
++The pinned Mini `vocab.json` has SHA-256 `b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851` and 120 symbol entries. Selected contract IDs include `a` = 43, `ɡ` = 92, `ɛ` = 86, `ˈ` = 156, and `ˌ` = 157. The reference contract verifies the whole-file digest and selected IDs before capture; the pinned source frames Mini IDs as `[0, *character_ids, 10, 0]`. This contract is separate from KittenG2P's legacy mapping.
++
++The pinned GitHub source has an Apache-2.0 `LICENSE`; the pinned Hugging Face model card declares Apache-2.0 for the model, voice packs, and bundled G2P files. The source `setup.py` at the pinned code revision still carries an MIT classifier, which conflicts with the repository license file. Preserve this discrepancy in any redistribution review and obtain maintainer clarification if legal certainty is required. Do not copy upstream model files into this repository.
++
++Source records:
++
++- [Pinned KittenTTS source](https://github.com/KittenML/KittenTTS/tree/7dbd28f8d5183a2c1657675977813c91fb6d2c0c)
++- [Pinned upstream license](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/LICENSE)
++- [Pinned Mini model card](https://huggingface.co/KittenML/kitten-tts-2-mini/tree/8e89ae2a718ee4bb893c67d67657e520e6112faf)
++- [Pinned Mini configuration](https://huggingface.co/KittenML/kitten-tts-2-mini/blob/8e89ae2a718ee4bb893c67d67657e520e6112faf/config.json)
++
++## Isolated environments and provisioning
++
++Use distinct environments. The reference package declares a broad dependency set, including PyTorch, even though the benchmark only calls the text frontend. That dependency is confined to the reference environment. The candidate environment installs this repository and the pinned phonodist implementation only.
++
++```bash
++python -m venv .venv-kitten-reference
++. .venv-kitten-reference/bin/activate
++python -m pip install -r benchmarks/kitten_tts2/requirements-reference.txt
++python - <<'PY'
++from huggingface_hub import snapshot_download
++snapshot_download(
++    repo_id="KittenML/kitten-tts-2-mini",
++    revision="8e89ae2a718ee4bb893c67d67657e520e6112faf",
++    allow_patterns=["config.json", "vocab.json", "g2p/**", "README.md", "LICENSE*"],
++)
++PY
++deactivate
++
++python -m venv .venv-kitten-benchmark
++. .venv-kitten-benchmark/bin/activate
++python -m pip install -e . -r benchmarks/kitten_tts2/requirements-benchmark.txt
++```
++
++Provision the exact model snapshot and reference dependencies while network access is available. The runner must resolve the fixed model revision with `local_files_only=True`; benchmark execution must not download or update resources. Hugging Face cache files and generated results stay outside tracked source files. Record `pip freeze`, Python/platform details, resource revision, and commands with the result bundle. Do not delete user-provisioned cache files during cleanup.
++
++## Corpus and execution
++
++`corpus.jsonl` is versioned input data authored for this benchmark. Each record has a stable case ID, one supported Mini language code, and short text. The corpus should contain native writing systems and relevant punctuation, numbers, case variation, and combining marks. These prompts are original benchmark examples, not copied from an external corpus.
++
++Run the reference and candidate commands from separate environments against the same corpus. Store generated JSONL and reports in an output directory outside the checkout. Reference and candidate JSONL rows share `schema_version`, `run_id`, `case_id`, `language`, exact `input_text`, provenance, per-case timing, status, output, and error fields. Join by `case_id` and compare only when language and exact input text also match.
++
++```bash
++# In the pinned KittenML reference environment.
++python -m benchmarks.kitten_tts2.run_reference \
++  --corpus benchmarks/kitten_tts2/corpus.jsonl \
++  --output /tmp/kitteng2p-mini-reference.jsonl
++
++# In the KittenG2P candidate environment.
++python -m benchmarks.kitten_tts2.run_candidate \
++  --corpus benchmarks/kitten_tts2/corpus.jsonl \
++  --output /tmp/kitteng2p-mini-candidate.jsonl
++
++# In the candidate/benchmark environment.
++python -m benchmarks.kitten_tts2.compare \
++  --reference /tmp/kitteng2p-mini-reference.jsonl \
++  --candidate /tmp/kitteng2p-mini-candidate.jsonl \
++  --output /tmp/kitteng2p-mini-report.json
++```
++
++A capture command writes one record per corpus case even when setup or an individual case fails, then returns non-zero if failures were recorded. Preserve that file and run the comparison separately so the report includes both sides' errors. The comparison rejects missing or mismatched joins with a non-zero status; unsupported IPA and reference chunking remain explicit unscored report rows.
++
++
++The report includes raw-string exact-match counts and rates over scored pairs, per-language feature-distance distributions and stress classifications, both failure counts, and explicit scored/not-scored denominators. It also retains conversion evidence, representative mismatches, and reference/candidate/phonodist provenance.
++
++The initial corpus is short to avoid changing or conflating production chunking. If the reference returns multiple chunks for a longer input, retain the chunks as a separate diagnostic and do not silently flatten them into whole-request output. Record unavailable resources, unsupported languages, per-case errors, unknown notation, and unscored comparisons rather than presenting them as successful coverage.
++
++## Comparison limits
++
++KittenG2P's legacy codec framing and token IDs are not verified Mini IDs. Preserve candidate raw phonemes, prepared phonemes, and legacy IDs under distinct names. IPA conversion must be evidence-backed; retain original notation and count any unknown or ambiguous mapping as unscored. Use phonodist universal feature mode unless a justified profile is explicitly identified. Its feature distance ignores stress, so report structural stress diagnostics separately. A zero feature distance is not proof of raw-string identity, correct pronunciation, or correct synthesis.
++
++
++The scoring conversion records every change and keeps the original model string. The pinned Kitten phonemizer folds Greek epsilon `ε` to `ɛ` in its `FOLD` table. The benchmark also canonicalizes IPA affricate ligatures `ʤ` and `ʧ` to `d͡ʒ` and `t͡ʃ`, which the pinned phonodist/PanPhon backend supports, and removes punctuation only from the scoring view. Other symbols without an evidence-backed mapping are marked unscored with their codepoints; they are not silently discarded. Stress marks and combining IPA marks are preserved for structural comparison.
++
++- [Pinned Kitten phonemizer v1 conversion table](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/kittenml/kittentts2_tiny/frontend/phonemize_v1.py)
++
++- [Pinned shared Kitten Mini frontend implementation](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/kittenml/kittentts2_tiny/frontend/__init__.py)
++- [Pinned Kitten Mini phonemizer v2](https://github.com/KittenML/KittenTTS/blob/7dbd28f8d5183a2c1657675977813c91fb6d2c0c/kittenml/kittentts2_tiny/frontend/phonemize_v2.py)
++- [phonodist IPA comparison contract](https://github.com/buchwandler/phonodist/blob/8889ae888680454934e6ae84acc9de3f20530a67/docs/COMPARISON.md)
++
++The benchmark does not add Misaki, PyTorch, synthesis, model downloads, voice selection, audio comparison, multilingual production support, API changes, or a distance threshold to KittenG2P. Frontend and BART decisions are deferred until the measurements are reviewed.
++
++
++## Current offline execution evidence
++
++The capture runners were exercised against all 17 corpus cases. Candidate capture completed 17/17 with no failures in Python 3.13.17, KittenG2P 0.1.3, `espeakng-runtime` 0.1.7.dev1+g96be60546, `g2lex` 0.1.9, and `lexphon` 0.2.5. The checkout revision was `f1f001ca2dffef51d25369de1fc1001bb247faea`.
++
++The reference capture was not provisioned. `kittenml`, `torch`, and `misaki` are absent, and the current user's Hugging Face cache has no `models--KittenML--kitten-tts-2-mini` snapshot. The attempted reference runner recorded 17 `PackageNotFoundError` failures with message `No package metadata was found for kittenml`. The isolated `vocab.json` digest check passed, but it does not supply the pinned frontend or model files.
++
++The comparison joined all 17 case IDs across the 16 languages with no input mismatches or missing rows. It reported 17 reference failures, 0 candidate failures, and 0 scored pairs. Per-language distance distributions and representative phoneme differences are therefore empty. This is diagnostic evidence for the capture and failure paths, not a completed Kitten Mini frontend benchmark. Capture outputs and the JSON comparison report were written outside the checkout under `/tmp`.
++
++The attempted commands were:
++
++```bash
++python -m benchmarks.kitten_tts2.run_reference \
++  --corpus benchmarks/kitten_tts2/corpus.jsonl \
++  --output /tmp/kitteng2p-mini-reference.jsonl
++python -m benchmarks.kitten_tts2.run_candidate \
++  --corpus benchmarks/kitten_tts2/corpus.jsonl \
++  --output /tmp/kitteng2p-mini-candidate.jsonl
++env PYTHONPATH=../phonodist python -m benchmarks.kitten_tts2.compare \
++  --reference /tmp/kitteng2p-mini-reference.jsonl \
++  --candidate /tmp/kitteng2p-mini-candidate.jsonl \
++  --output /tmp/kitteng2p-mini-report.json
++```
++
++The comparison used the sibling phonodist checkout at `8889ab888680454934e6ae84acc9de3f20530a67`. Re-run in the separately provisioned pinned reference environment before interpreting any phoneme or feature-distance result.
+diff --git a/benchmarks/kitten_tts2/__init__.py b/benchmarks/kitten_tts2/__init__.py
+new file mode 100644
+index 0000000..d173b12
+--- /dev/null
++++ b/benchmarks/kitten_tts2/__init__.py
+@@ -0,0 +1 @@
++"""Isolated Kitten TTS 2 frontend benchmark tools."""
+diff --git a/benchmarks/kitten_tts2/common.py b/benchmarks/kitten_tts2/common.py
+new file mode 100644
+index 0000000..7bd6125
+--- /dev/null
++++ b/benchmarks/kitten_tts2/common.py
+@@ -0,0 +1,78 @@
++"""Shared corpus contract for Kitten TTS 2 frontend benchmark runners."""
++
++from __future__ import annotations
++
++import json
++import re
++from pathlib import Path
++from typing import TypedDict
++
++LANGUAGES = (
++    "en",
++    "de",
++    "es",
++    "it",
++    "pt",
++    "ru",
++    "hi",
++    "da",
++    "fi",
++    "fr",
++    "ja",
++    "ko",
++    "nl",
++    "sv",
++    "sw",
++    "tr",
++)
++CASE_ID_PATTERN = re.compile(r"[a-z]{2}-[a-z0-9]+(?:-[a-z0-9]+)*\Z")
++
++
++class CorpusRecord(TypedDict):
++    case_id: str
++    language: str
++    text: str
++
++
++def load_corpus(path: Path) -> list[CorpusRecord]:
++    """Load a complete, validated Mini-language corpus without normalizing its text."""
++    records: list[CorpusRecord] = []
++    seen_ids: set[str] = set()
++    found_languages: set[str] = set()
++
++    with path.open(encoding="utf-8") as corpus_file:
++        for line_number, line in enumerate(corpus_file, start=1):
++            if not line.strip():
++                raise ValueError(f"{path}:{line_number}: blank lines are not valid corpus records")
++            try:
++                value = json.loads(line)
++            except json.JSONDecodeError as error:
++                raise ValueError(f"{path}:{line_number}: invalid JSON: {error.msg}") from error
++            if not isinstance(value, dict) or set(value) != {"case_id", "language", "text"}:
++                raise ValueError(
++                    f"{path}:{line_number}: expected exactly case_id, language, and text fields"
++                )
++
++            case_id = value["case_id"]
++            language = value["language"]
++            text = value["text"]
++            if not isinstance(case_id, str) or not CASE_ID_PATTERN.fullmatch(case_id):
++                raise ValueError(f"{path}:{line_number}: invalid case_id {case_id!r}")
++            if case_id in seen_ids:
++                raise ValueError(f"{path}:{line_number}: duplicate case_id {case_id!r}")
++            if not isinstance(language, str) or language not in LANGUAGES:
++                raise ValueError(f"{path}:{line_number}: unsupported language {language!r}")
++            if not isinstance(text, str) or not text.strip():
++                raise ValueError(f"{path}:{line_number}: text must be a non-empty string")
++
++            record: CorpusRecord = {"case_id": case_id, "language": language, "text": text}
++            records.append(record)
++            seen_ids.add(case_id)
++            found_languages.add(language)
++
++    if not records:
++        raise ValueError(f"{path}: corpus is empty")
++    missing_languages = sorted(set(LANGUAGES) - found_languages)
++    if missing_languages:
++        raise ValueError(f"{path}: missing language records: {', '.join(missing_languages)}")
++    return records
+diff --git a/benchmarks/kitten_tts2/compare.py b/benchmarks/kitten_tts2/compare.py
+new file mode 100644
+index 0000000..7fde417
+--- /dev/null
++++ b/benchmarks/kitten_tts2/compare.py
+@@ -0,0 +1,441 @@
++"""Join reference/candidate records and report exact, feature, stress, and failure evidence."""
++
++from __future__ import annotations
++
++import argparse
++import dataclasses
++import json
++from collections import Counter
++from collections.abc import Callable, Iterable
++from pathlib import Path
++from statistics import mean, median
++from typing import Any
++
++from benchmarks.kitten_tts2.common import LANGUAGES
++from benchmarks.kitten_tts2.ipa import IPAConversion, convert_model_notation
++
++OUTPUT_SCHEMA = "kitten-frontend-benchmark/1"
++
++
++def load_output_records(path: Path) -> list[dict[str, Any]]:
++    records: list[dict[str, Any]] = []
++    with path.open(encoding="utf-8") as input_file:
++        for line_number, line in enumerate(input_file, start=1):
++            if not line.strip():
++                raise ValueError(f"{path}:{line_number}: blank output lines are not valid")
++            try:
++                value = json.loads(line)
++            except json.JSONDecodeError as error:
++                raise ValueError(f"{path}:{line_number}: invalid JSON: {error.msg}") from error
++            if not isinstance(value, dict):
++                raise ValueError(f"{path}:{line_number}: output record must be a JSON object")
++            records.append(value)
++    return records
++
++
++def _index_records(
++    records: Iterable[dict[str, Any]], producer: str, label: str
++) -> tuple[dict[str, dict[str, Any]], dict[str, Any] | None]:
++    indexed: dict[str, dict[str, Any]] = {}
++    run_ids: set[str] = set()
++    provenance: dict[str, Any] | None = None
++    for row_number, record in enumerate(records, start=1):
++        if record.get("schema_version") != OUTPUT_SCHEMA:
++            raise ValueError(f"{label} row {row_number}: unsupported schema version")
++        if record.get("producer") != producer:
++            raise ValueError(f"{label} row {row_number}: unexpected producer")
++        case_id = record.get("case_id")
++        if not isinstance(case_id, str) or not case_id:
++            raise ValueError(f"{label} row {row_number}: case_id must be a non-empty string")
++        if case_id in indexed:
++            raise ValueError(f"{label} output contains duplicate case_id {case_id!r}")
++        if record.get("language") not in LANGUAGES:
++            raise ValueError(f"{label} row {row_number}: unsupported language")
++        if not isinstance(record.get("input_text"), str):
++            raise ValueError(f"{label} row {row_number}: input_text must be a string")
++        if record.get("status") not in {"ok", "error"}:
++            raise ValueError(f"{label} row {row_number}: status must be ok or error")
++        run_id = record.get("run_id")
++        if not isinstance(run_id, str) or not run_id:
++            raise ValueError(f"{label} row {row_number}: run_id must be a non-empty string")
++        run_ids.add(run_id)
++        if provenance is None and isinstance(record.get("provenance"), dict):
++            provenance = record["provenance"]
++        indexed[case_id] = record
++    if not indexed:
++        raise ValueError(f"{label} output contains no records")
++    if len(run_ids) > 1:
++        raise ValueError(f"{label} output mixes multiple run IDs")
++    return indexed, provenance
++
++
++def _load_phonodist_comparator() -> tuple[Callable[[str, str], Any], tuple[type[Exception], ...]]:
++    from phonodist import InvalidIPAError, UnknownSegmentError, compare_pronunciations
++
++    def compare(source: str, target: str) -> Any:
++        return compare_pronunciations(source, target, language=None, explain=True)
++
++    return compare, (InvalidIPAError, UnknownSegmentError)
++
++
++def _comparison_data(comparison: Any) -> dict[str, Any]:
++    segmental = comparison.segmental
++    return {
++        "classification": str(comparison.classification),
++        "segment_equal": comparison.segment_equal,
++        "stress_equal": comparison.stress_equal,
++        "segment_relation": str(comparison.segment_relation),
++        "feature_distance": segmental.distance,
++        "feature_raw_cost": segmental.raw_cost,
++        "feature_denominator": segmental.denominator,
++        "metric": segmental.metric,
++        "metric_version": segmental.metric_version,
++        "profile_version": segmental.profile_version,
++        "backend": segmental.backend,
++        "backend_version": segmental.backend_version,
++        "feature_set": segmental.feature_set,
++        "stress_operations": [dataclasses.asdict(item) for item in comparison.stress_operations],
++    }
++
++
++def _unscored_result(
++    case_id: str,
++    language: str,
++    input_text: str,
++    reference_phonemes: str,
++    candidate_phonemes: str,
++    reference_conversion: IPAConversion | None,
++    candidate_conversion: IPAConversion | None,
++    reason: str,
++    reference_chunks: list[str],
++) -> dict[str, Any]:
++    return {
++        "case_id": case_id,
++        "language": language,
++        "input_text": input_text,
++        "status": "unscored",
++        "exact_string_match": None,
++        "reference_phonemes": reference_phonemes,
++        "candidate_raw_phonemes": candidate_phonemes,
++        "reference_chunks": reference_chunks,
++        "conversions": {
++            "reference": reference_conversion.to_dict() if reference_conversion else None,
++            "candidate": candidate_conversion.to_dict() if candidate_conversion else None,
++        },
++        "comparison": None,
++        "reason": reason,
++    }
++
++
++def _compare_pair(
++    reference: dict[str, Any],
++    candidate: dict[str, Any],
++    compare_fn: Callable[[str, str], Any],
++    scoring_errors: tuple[type[Exception], ...],
++) -> dict[str, Any]:
++    case_id = reference["case_id"]
++    language = reference["language"]
++    input_text = reference["input_text"]
++    if candidate["language"] != language or candidate["input_text"] != input_text:
++        return {
++            "case_id": case_id,
++            "language": language,
++            "input_text": input_text,
++            "status": "input_mismatch",
++            "exact_string_match": None,
++            "reference_phonemes": None,
++            "candidate_raw_phonemes": None,
++            "reference_chunks": [],
++            "comparison": None,
++            "reason": "reference and candidate language/input text differ",
++            "candidate_input": {
++                "language": candidate["language"],
++                "text": candidate["input_text"],
++            },
++        }
++
++    reference_status = reference["status"]
++    candidate_status = candidate["status"]
++    if reference_status != "ok" or candidate_status != "ok":
++        status = (
++            "both_error"
++            if reference_status != "ok" and candidate_status != "ok"
++            else "reference_error"
++            if reference_status != "ok"
++            else "candidate_error"
++        )
++        return {
++            "case_id": case_id,
++            "language": language,
++            "input_text": input_text,
++            "status": status,
++            "exact_string_match": None,
++            "reference_phonemes": None,
++            "candidate_raw_phonemes": None,
++            "reference_chunks": [],
++            "comparison": None,
++            "reference_error": reference.get("error"),
++            "candidate_error": candidate.get("error"),
++        }
++
++    reference_output = reference.get("output")
++    candidate_output = candidate.get("output")
++    if not isinstance(reference_output, dict) or not isinstance(candidate_output, dict):
++        raise ValueError(f"case {case_id!r}: successful record must contain an output object")
++    reference_phonemes = reference_output.get("phonemes")
++    reference_chunks = reference_output.get("phoneme_chunks")
++    candidate_phonemes = candidate_output.get("raw_phonemes")
++    if not isinstance(reference_phonemes, str) or not isinstance(candidate_phonemes, str):
++        raise ValueError(f"case {case_id!r}: successful record is missing phoneme strings")
++    if not isinstance(reference_chunks, list) or not all(
++        isinstance(chunk, str) for chunk in reference_chunks
++    ):
++        raise ValueError(f"case {case_id!r}: reference phoneme_chunks must be a string list")
++    if len(reference_chunks) != 1:
++        reason = (
++            "reference returned no phoneme chunks"
++            if not reference_chunks
++            else "reference chunk output was kept separate from whole-request candidate output"
++        )
++        return _unscored_result(
++            case_id,
++            language,
++            input_text,
++            reference_phonemes,
++            candidate_phonemes,
++            None,
++            None,
++            reason,
++            reference_chunks,
++        )
++
++    reference_conversion = convert_model_notation(reference_phonemes)
++    candidate_conversion = convert_model_notation(candidate_phonemes)
++    exact_match = reference_phonemes == candidate_phonemes
++    if reference_conversion.status != "converted":
++        reason = f"reference IPA conversion: {reference_conversion.reason}"
++    elif candidate_conversion.status != "converted":
++        reason = f"candidate IPA conversion: {candidate_conversion.reason}"
++    else:
++        reason = ""
++    if reason:
++        result = _unscored_result(
++            case_id,
++            language,
++            input_text,
++            reference_phonemes,
++            candidate_phonemes,
++            reference_conversion,
++            candidate_conversion,
++            reason,
++            reference_chunks,
++        )
++        result["exact_string_match"] = exact_match
++        return result
++
++    assert reference_conversion.ipa is not None
++    assert candidate_conversion.ipa is not None
++    try:
++        comparison = compare_fn(reference_conversion.ipa, candidate_conversion.ipa)
++    except Exception as error:
++        if not isinstance(error, scoring_errors):
++            raise
++        result = _unscored_result(
++            case_id,
++            language,
++            input_text,
++            reference_phonemes,
++            candidate_phonemes,
++            reference_conversion,
++            candidate_conversion,
++            f"phonodist could not score converted IPA: {error}",
++            reference_chunks,
++        )
++        result["exact_string_match"] = exact_match
++        return result
++
++    return {
++        "case_id": case_id,
++        "language": language,
++        "input_text": input_text,
++        "status": "scored",
++        "exact_string_match": exact_match,
++        "reference_phonemes": reference_phonemes,
++        "candidate_raw_phonemes": candidate_phonemes,
++        "reference_chunks": reference_chunks,
++        "conversions": {
++            "reference": reference_conversion.to_dict(),
++            "candidate": candidate_conversion.to_dict(),
++        },
++        "comparison": _comparison_data(comparison),
++        "reason": None,
++    }
++
++
++def _summary_for_language(language: str, results: list[dict[str, Any]]) -> dict[str, Any]:
++    language_results = [result for result in results if result["language"] == language]
++    scored = [result for result in language_results if result["status"] == "scored"]
++    distances = sorted(result["comparison"]["feature_distance"] for result in scored)
++    classifications = Counter(result["comparison"]["classification"] for result in scored)
++    unscored_reasons = Counter(
++        result.get("reason", "") for result in language_results if result["status"] == "unscored"
++    )
++    exact_count = sum(result["exact_string_match"] is True for result in scored)
++    return {
++        "case_count": len(language_results),
++        "scored_count": len(scored),
++        "unscored_count": sum(result["status"] == "unscored" for result in language_results),
++        "reference_error_count": sum(
++            result["status"] in {"reference_error", "both_error", "missing_reference"}
++            for result in language_results
++        ),
++        "candidate_error_count": sum(
++            result["status"] in {"candidate_error", "both_error", "missing_candidate"}
++            for result in language_results
++        ),
++        "exact_string_match_count": exact_count,
++        "exact_string_match_rate": exact_count / len(scored) if scored else None,
++
++        "exact_string_match_rate_denominator": len(scored),
++        "not_scored_count": len(language_results) - len(scored),
++        "stress_classifications": dict(sorted(classifications.items())),
++        "unscored_reasons": dict(sorted(unscored_reasons.items())),
++        "feature_distance_distribution": {
++            "values": distances,
++            "minimum": min(distances) if distances else None,
++            "median": median(distances) if distances else None,
++            "mean": mean(distances) if distances else None,
++            "maximum": max(distances) if distances else None,
++        },
++    }
++
++
++def compare_records(
++    reference_records: Iterable[dict[str, Any]],
++    candidate_records: Iterable[dict[str, Any]],
++    compare_fn: Callable[[str, str], Any] | None = None,
++) -> dict[str, Any]:
++    reference, reference_provenance = _index_records(
++        reference_records, "kittenml-reference", "reference"
++    )
++    candidate, candidate_provenance = _index_records(
++        candidate_records, "kitteng2p-candidate", "candidate"
++    )
++    if compare_fn is None:
++        compare_fn, scoring_errors = _load_phonodist_comparator()
++    else:
++        scoring_errors = ()
++
++    case_order = list(reference)
++    case_order.extend(case_id for case_id in candidate if case_id not in reference)
++    results: list[dict[str, Any]] = []
++    for case_id in case_order:
++        ref = reference.get(case_id)
++        cand = candidate.get(case_id)
++        if ref is None or cand is None:
++            existing = cand or ref
++            assert existing is not None
++            status = "missing_reference" if ref is None else "missing_candidate"
++            results.append(
++                {
++                    "case_id": case_id,
++                    "language": existing["language"],
++                    "input_text": existing["input_text"],
++                    "status": status,
++                    "exact_string_match": None,
++                    "reference_phonemes": None,
++                    "candidate_raw_phonemes": None,
++                    "reference_chunks": [],
++                    "comparison": None,
++                    "reason": f"{status.replace('_', ' ')} for this case ID",
++                }
++            )
++        else:
++            results.append(_compare_pair(ref, cand, compare_fn, scoring_errors))
++
++    scored = [result for result in results if result["status"] == "scored"]
++    differences = [result for result in scored if not result["exact_string_match"]]
++    differences.sort(
++        key=lambda result: result["comparison"]["feature_distance"], reverse=True
++    )
++    all_languages = {
++        language: _summary_for_language(language, results) for language in LANGUAGES
++    }
++    counts = {
++        "case_ids": len(results),
++        "scored": len(scored),
++        "unscored": sum(result["status"] == "unscored" for result in results),
++
++        "not_scored": len(results) - len(scored),
++        "reference_failures": sum(
++            result["status"] in {"reference_error", "both_error", "missing_reference"}
++            for result in results
++        ),
++        "candidate_failures": sum(
++            result["status"] in {"candidate_error", "both_error", "missing_candidate"}
++            for result in results
++        ),
++        "input_mismatches": sum(result["status"] == "input_mismatch" for result in results),
++
++        "missing_reference_records": sum(
++            result["status"] == "missing_reference" for result in results
++        ),
++        "missing_candidate_records": sum(
++            result["status"] == "missing_candidate" for result in results
++        ),
++        "exact_string_matches": sum(result["exact_string_match"] is True for result in scored),
++    }
++    return {
++        "schema_version": "kitten-frontend-comparison/1",
++        "phonodist_profile": "universal",
++        "provenance": {
++            "reference": reference_provenance,
++            "candidate": candidate_provenance,
++            "phonodist": {
++                "metric": scored[0]["comparison"]["metric"],
++                "metric_version": scored[0]["comparison"]["metric_version"],
++                "backend": scored[0]["comparison"]["backend"],
++                "backend_version": scored[0]["comparison"]["backend_version"],
++                "feature_set": scored[0]["comparison"]["feature_set"],
++                "profile_version": scored[0]["comparison"]["profile_version"],
++            }
++            if scored
++            else None,
++        },
++        "counts": counts,
++        "languages": all_languages,
++        "results": results,
++        "representative_differences": differences[:10],
++    }
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--reference", type=Path, required=True)
++    parser.add_argument("--candidate", type=Path, required=True)
++    parser.add_argument("--output", type=Path, required=True)
++    args = parser.parse_args(argv)
++
++    report = compare_records(
++        load_output_records(args.reference),
++        load_output_records(args.candidate),
++    )
++    args.output.parent.mkdir(parents=True, exist_ok=True)
++    args.output.write_text(
++        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
++        encoding="utf-8",
++    )
++    print(
++        "comparison cases: "
++        f"{report['counts']['case_ids']}, scored: {report['counts']['scored']}, "
++        f"unscored: {report['counts']['unscored']}, output: {args.output}"
++    )
++    missing_outputs = (
++        report["counts"]["missing_reference_records"]
++        or report["counts"]["missing_candidate_records"]
++    )
++    return 1 if report["counts"]["input_mismatches"] or missing_outputs else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/benchmarks/kitten_tts2/corpus.jsonl b/benchmarks/kitten_tts2/corpus.jsonl
+new file mode 100644
+index 0000000..1b3d0f7
+--- /dev/null
++++ b/benchmarks/kitten_tts2/corpus.jsonl
+@@ -0,0 +1,17 @@
++{"case_id":"en-basic","language":"en","text":"Hello, Ada! I saw 2 cats."}
++{"case_id":"de-basic","language":"de","text":"Hallo, Änne! Ich sehe 2 Katzen."}
++{"case_id":"es-basic","language":"es","text":"¡Hola, Ana! Veo 2 gatos."}
++{"case_id":"it-basic","language":"it","text":"Ciao, Ada! Vedo 2 gatti."}
++{"case_id":"pt-basic","language":"pt","text":"Olá, João! Vejo 2 gatos."}
++{"case_id":"ru-basic","language":"ru","text":"Привет, Аня! Я вижу 2 кота."}
++{"case_id":"hi-basic","language":"hi","text":"नमस्ते, रमा! मैंने २ बिल्लियाँ देखीं।"}
++{"case_id":"da-basic","language":"da","text":"Hej, Åse! Jeg så 2 katte."}
++{"case_id":"fi-basic","language":"fi","text":"Hei, Aino! Näin 2 kissaa."}
++{"case_id":"fr-basic","language":"fr","text":"Bonjour, Zoé! J'ai 2 chats."}
++{"case_id":"ja-basic","language":"ja","text":"こんにちは、葵！猫を2匹見ました。"}
++{"case_id":"ko-basic","language":"ko","text":"안녕, 민지! 고양이 2마리를 봤어."}
++{"case_id":"nl-basic","language":"nl","text":"Hallo, IJke! Ik zag 2 katten."}
++{"case_id":"sv-basic","language":"sv","text":"Hej, Åsa! Jag såg 2 katter."}
++{"case_id":"sw-basic","language":"sw","text":"Habari, Asha! Nimeona paka 2."}
++{"case_id":"tr-basic","language":"tr","text":"Merhaba, Işıl! 2 kedi gördüm."}
++{"case_id":"fr-combining","language":"fr","text":"Café, numéro 2, s'il vous plaît!"}
+diff --git a/benchmarks/kitten_tts2/ipa.py b/benchmarks/kitten_tts2/ipa.py
+new file mode 100644
+index 0000000..4b2c5e3
+--- /dev/null
++++ b/benchmarks/kitten_tts2/ipa.py
+@@ -0,0 +1,107 @@
++"""Convert known Kitten G2P notation to a conservative IPA scoring string."""
++
++from __future__ import annotations
++
++import unicodedata
++from dataclasses import asdict, dataclass
++
++IPA_SYMBOLS = frozenset(
++    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
++    "ɑɐɒæɓʙβɔɕçɗɖðəɘɚɛɜɝɞɟʄɡɠɢʛɦɧħɥʜɨɪʝɭɬɫɮʟɱɯɰŋɳɲɴøɵɸ"
++    "θœɶʘɹɺɾɻʀʁɽʂʃʈʉʊʋⱱʌɣɤʍχʎʏʑʐʒʔʡʕʢǀǁǂǃ"
++    "ˈˌːˑʼʴʰʱʲʷˠˤ˞ⁿˡʳʶˀˁ"
++)
++NOTATION_MAP = {
++    "ε": ("ɛ", "Kitten phonemizer v1 folds Greek epsilon to IPA epsilon"),
++    "ʤ": ("d͡ʒ", "canonical IPA tie-bar spelling for the affricate ligature"),
++    "ʧ": ("t͡ʃ", "canonical IPA tie-bar spelling for the affricate ligature"),
++}
++PUNCTUATION_EXTRAS = frozenset("#$%&*+=^_`|~")
++
++
++@dataclass(frozen=True, slots=True)
++class IPAConversion:
++    original: str
++    ipa: str | None
++    status: str
++    mappings: tuple[dict[str, str | int], ...]
++    removed_punctuation: tuple[dict[str, str | int], ...]
++    unsupported_symbols: tuple[dict[str, str | int], ...]
++    reason: str | None
++
++    def to_dict(self) -> dict[str, object]:
++        return asdict(self)
++
++
++def convert_model_notation(value: str) -> IPAConversion:
++    """Apply documented notation aliases and reject symbols outside the IPA repertoire."""
++    if not isinstance(value, str):
++        return IPAConversion(
++            original=str(value),
++            ipa=None,
++            status="unscored",
++            mappings=(),
++            removed_punctuation=(),
++            unsupported_symbols=(),
++            reason="phoneme notation must be a string",
++        )
++
++    output: list[str] = []
++    mappings: list[dict[str, str | int]] = []
++    removed: list[dict[str, str | int]] = []
++    unsupported: list[dict[str, str | int]] = []
++    for offset, character in enumerate(value):
++        mapping = NOTATION_MAP.get(character)
++        if mapping is not None:
++            target, reason = mapping
++            output.append(target)
++            mappings.append(
++                {"offset": offset, "source": character, "target": target, "reason": reason}
++            )
++        elif (
++            character.isspace()
++            or character in IPA_SYMBOLS
++            or unicodedata.category(character).startswith("M")
++        ):
++            output.append(character)
++        elif unicodedata.category(character).startswith("P") or character in PUNCTUATION_EXTRAS:
++            removed.append({"offset": offset, "symbol": character})
++        else:
++            unsupported.append(
++                {
++                    "offset": offset,
++                    "symbol": character,
++                    "codepoint": f"U+{ord(character):04X}",
++                }
++            )
++
++    ipa = "".join(output)
++    if unsupported:
++        return IPAConversion(
++            original=value,
++            ipa=None,
++            status="unscored",
++            mappings=tuple(mappings),
++            removed_punctuation=tuple(removed),
++            unsupported_symbols=tuple(unsupported),
++            reason="notation contains symbols without an evidence-backed IPA mapping",
++        )
++    if not ipa.strip():
++        return IPAConversion(
++            original=value,
++            ipa=None,
++            status="unscored",
++            mappings=tuple(mappings),
++            removed_punctuation=tuple(removed),
++            unsupported_symbols=(),
++            reason="no phonetic symbols remain after punctuation removal",
++        )
++    return IPAConversion(
++        original=value,
++        ipa=ipa,
++        status="converted",
++        mappings=tuple(mappings),
++        removed_punctuation=tuple(removed),
++        unsupported_symbols=(),
++        reason=None,
++    )
+diff --git a/benchmarks/kitten_tts2/requirements-benchmark.txt b/benchmarks/kitten_tts2/requirements-benchmark.txt
+new file mode 100644
+index 0000000..76e3423
+--- /dev/null
++++ b/benchmarks/kitten_tts2/requirements-benchmark.txt
+@@ -0,0 +1,2 @@
++# IPA comparison implementation pinned to the reviewed phonodist source commit.
++phonodist @ git+https://github.com/buchwandler/phonodist.git@8889ae888680454934e6ae84acc9de3f20530a67
+diff --git a/benchmarks/kitten_tts2/requirements-reference.txt b/benchmarks/kitten_tts2/requirements-reference.txt
+new file mode 100644
+index 0000000..8eb74d1
+--- /dev/null
++++ b/benchmarks/kitten_tts2/requirements-reference.txt
+@@ -0,0 +1,3 @@
++# Upstream reference frontend code pinned to the reviewed KittenTTS source commit.
++# Keep this environment separate from the KittenG2P candidate environment.
++kittenml[ja] @ git+https://github.com/KittenML/KittenTTS.git@7dbd28f8d5183a2c1657675977813c91fb6d2c0c
+diff --git a/benchmarks/kitten_tts2/run_candidate.py b/benchmarks/kitten_tts2/run_candidate.py
+new file mode 100644
+index 0000000..00bdb34
+--- /dev/null
++++ b/benchmarks/kitten_tts2/run_candidate.py
+@@ -0,0 +1,168 @@
++"""Capture the current KittenG2P pipeline without interpreting legacy IDs as Mini IDs."""
++
++from __future__ import annotations
++
++import argparse
++import dataclasses
++import importlib.metadata
++import json
++import platform
++import sys
++import time
++import uuid
++from collections.abc import Callable, Iterable
++from pathlib import Path
++from typing import Any
++
++from benchmarks.kitten_tts2.common import CorpusRecord, load_corpus
++from kitteng2p.api import KittenG2P
++from kitteng2p.config import KittenG2PConfig
++
++OUTPUT_SCHEMA = "kitten-frontend-benchmark/1"
++LEGACY_ID_CONTRACT = "kitteng2p.codec.SYMBOL_TO_ID; not verified Mini token IDs"
++
++
++class CandidateSession:
++    def __init__(self, frontend: KittenG2P, configuration: dict[str, Any]) -> None:
++        self.frontend = frontend
++        self.configuration = configuration
++
++
++def _distribution_version(name: str) -> str | None:
++    try:
++        return importlib.metadata.version(name)
++    except importlib.metadata.PackageNotFoundError:
++        return None
++
++
++def _configuration_dict(config: KittenG2PConfig) -> dict[str, Any]:
++    value = dataclasses.asdict(config)
++    value["g2lex_files"] = [dataclasses.asdict(reference) for reference in config.g2lex_files]
++    return value
++
++
++def _make_session(language: str) -> CandidateSession:
++    config = KittenG2PConfig(language=language)
++    return CandidateSession(KittenG2P(config), _configuration_dict(config))
++
++
++def _failure_record(
++    record: CorpusRecord,
++    run_id: str,
++    provenance: dict[str, Any],
++    error: Exception,
++    duration_seconds: float,
++) -> dict[str, Any]:
++    return {
++        "schema_version": OUTPUT_SCHEMA,
++        "run_id": run_id,
++        "producer": "kitteng2p-candidate",
++        "provenance": provenance,
++        "case_id": record["case_id"],
++        "language": record["language"],
++        "input_text": record["text"],
++        "duration_seconds": duration_seconds,
++        "status": "error",
++        "configuration": {"language": record["language"]},
++        "output": None,
++        "error": {"type": type(error).__name__, "message": str(error)},
++    }
++
++
++def capture_records(
++    records: Iterable[CorpusRecord],
++    session_factory: Callable[[str], CandidateSession] = _make_session,
++    provenance: dict[str, Any] | None = None,
++) -> list[dict[str, Any]]:
++    """Capture candidate rows while retaining raw, prepared, and legacy ID values."""
++    run_id = uuid.uuid4().hex
++    run_provenance = provenance if provenance is not None else {
++        "package": "kitteng2p",
++        "package_version": _distribution_version("kitteng2p"),
++        "backend": "KittenG2P default eSpeak backend",
++        "codec_contract": LEGACY_ID_CONTRACT,
++        "dependencies": {
++            name: _distribution_version(name)
++            for name in ("espeakng-runtime", "g2lex", "lexphon")
++        },
++        "python": sys.version,
++        "platform": platform.platform(),
++    }
++    sessions: dict[str, CandidateSession] = {}
++    session_errors: dict[str, Exception] = {}
++    results: list[dict[str, Any]] = []
++    try:
++        for record in records:
++            started = time.perf_counter()
++            try:
++                language = record["language"]
++                if language in session_errors:
++                    raise session_errors[language]
++                if language not in sessions:
++                    sessions[language] = session_factory(language)
++                session = sessions[language]
++                result = session.frontend.phonemize_prepared(record["text"])
++                traces = [dataclasses.asdict(trace) for trace in result.pronunciation_trace]
++                diagnostics = [dataclasses.asdict(item) for item in result.diagnostics]
++                row = {
++                    "schema_version": OUTPUT_SCHEMA,
++                    "run_id": run_id,
++                    "producer": "kitteng2p-candidate",
++                    "provenance": run_provenance,
++                    "case_id": record["case_id"],
++                    "language": record["language"],
++                    "input_text": record["text"],
++                    "duration_seconds": time.perf_counter() - started,
++                    "status": "ok",
++                    "configuration": session.configuration,
++                    "output": {
++                        "raw_phonemes": result.raw_phonemes,
++                        "prepared_phonemes": result.phonemes,
++                        "legacy_token_ids": list(result.token_ids),
++                        "dropped_symbols": list(result.dropped_symbols),
++                        "pronunciation_trace": traces,
++                        "diagnostics": diagnostics,
++                        "pronunciation_identity": list(session.frontend.pronunciation_identity),
++                    },
++                    "error": None,
++                }
++            except Exception as error:
++                if record["language"] not in sessions:
++                    session_errors[record["language"]] = error
++                row = _failure_record(
++                    record,
++                    run_id,
++                    run_provenance,
++                    error,
++                    time.perf_counter() - started,
++                )
++            results.append(row)
++    finally:
++        for session in sessions.values():
++            session.frontend.close()
++    return results
++
++
++def _write_records(path: Path, records: Iterable[dict[str, Any]]) -> None:
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with path.open("w", encoding="utf-8", newline="\n") as output_file:
++        for record in records:
++            output_file.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--corpus", type=Path, required=True)
++    parser.add_argument("--output", type=Path, required=True)
++    args = parser.parse_args(argv)
++
++    records = load_corpus(args.corpus)
++    results = capture_records(records)
++    _write_records(args.output, results)
++    failed = sum(record["status"] != "ok" for record in results)
++    print(f"candidate records: {len(results)}, failures: {failed}, output: {args.output}")
++    return 1 if failed else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/benchmarks/kitten_tts2/run_reference.py b/benchmarks/kitten_tts2/run_reference.py
+new file mode 100644
+index 0000000..98643dc
+--- /dev/null
++++ b/benchmarks/kitten_tts2/run_reference.py
+@@ -0,0 +1,287 @@
++"""Capture official Kitten TTS 2 Mini frontend outputs from pinned local assets."""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import importlib.metadata
++import json
++import platform
++import sys
++import time
++import uuid
++from collections.abc import Callable, Iterable
++from pathlib import Path
++from typing import Any
++
++from benchmarks.kitten_tts2.common import CorpusRecord, load_corpus
++
++REFERENCE_CODE_REPOSITORY = "https://github.com/KittenML/KittenTTS.git"
++REFERENCE_CODE_COMMIT = "7dbd28f8d5183a2c1657675977813c91fb6d2c0c"
++MODEL_REPOSITORY = "KittenML/kitten-tts-2-mini"
++MODEL_COMMIT = "8e89ae2a718ee4bb893c67d67657e520e6112faf"
++
++MODEL_VOCAB_SHA256 = "b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851"
++MODEL_VOCAB_ENTRIES = 120
++MODEL_VOCAB_EXPECTED_IDS = {
++    ",": 3,
++    ".": 4,
++    " ": 16,
++    "a": 43,
++    "ɛ": 86,
++    "ɡ": 92,
++    "ʉ": 29,
++    "ʤ": 82,
++    "ʧ": 133,
++    "ˈ": 156,
++    "ˌ": 157,
++}
++MINI_FRAME_PREFIX = 0
++MINI_END_TOKEN = 10
++MODEL_LANGUAGES = {
++    "en",
++    "de",
++    "es",
++    "it",
++    "pt",
++    "ru",
++    "hi",
++    "da",
++    "fi",
++    "fr",
++    "ja",
++    "ko",
++    "nl",
++    "sv",
++    "sw",
++    "tr",
++}
++MODEL_FILES = ["config.json", "vocab.json", "g2p/**", "README.md", "LICENSE*"]
++OUTPUT_SCHEMA = "kitten-frontend-benchmark/1"
++Frontend = Callable[[str, str], tuple[list[str], Any]]
++
++
++def validate_model_vocabulary(path: Path) -> tuple[dict[str, int], str]:
++    """Verify the complete vocabulary asset against the pinned Mini snapshot contract."""
++    raw = path.read_bytes()
++    digest = hashlib.sha256(raw).hexdigest()
++    if digest != MODEL_VOCAB_SHA256:
++        raise RuntimeError(f"Mini vocabulary SHA-256 mismatch: {digest}")
++    vocab = json.loads(raw)
++    if not isinstance(vocab, dict) or len(vocab) != MODEL_VOCAB_ENTRIES:
++        raise RuntimeError(f"Mini vocabulary must contain {MODEL_VOCAB_ENTRIES} symbols")
++    if any(
++        not isinstance(symbol, str) or type(token_id) is not int
++        for symbol, token_id in vocab.items()
++    ):
++        raise RuntimeError("Mini vocabulary must map symbols to integer token IDs")
++    if len(set(vocab.values())) != len(vocab):
++        raise RuntimeError("Mini vocabulary contains duplicate token IDs")
++    for symbol, expected_id in MODEL_VOCAB_EXPECTED_IDS.items():
++        if vocab.get(symbol) != expected_id:
++            raise RuntimeError(f"Mini vocabulary ID mismatch for {symbol!r}")
++    return vocab, digest
++
++
++def encode_mini_token_ids(phonemes: str, vocab: dict[str, int]) -> list[int]:
++    """Mirror the pinned model's character mapping and prefix/end/pad framing."""
++    ids: list[int] = []
++    for character in phonemes:
++        if character in vocab:
++            ids.append(vocab[character])
++        elif character in "()":
++            ids.append(vocab[","])
++    return [MINI_FRAME_PREFIX, *ids, MINI_END_TOKEN, MINI_FRAME_PREFIX]
++
++
++def _distribution_version(name: str) -> str | None:
++    try:
++        return importlib.metadata.version(name)
++    except importlib.metadata.PackageNotFoundError:
++        return None
++
++
++def _installed_reference_commit() -> str:
++    distribution = importlib.metadata.distribution("kittenml")
++    direct_url = distribution.read_text("direct_url.json")
++    if direct_url is None:
++        raise RuntimeError(
++            "kittenml direct_url.json is missing; install the pinned VCS requirement"
++        )
++    source = json.loads(direct_url)
++    commit = source.get("vcs_info", {}).get("commit_id")
++    if commit != REFERENCE_CODE_COMMIT:
++        raise RuntimeError(
++            f"kittenml source commit {commit!r} does not match pinned {REFERENCE_CODE_COMMIT}"
++        )
++    return commit
++
++
++def _load_pinned_frontend(cache_dir: Path | None) -> tuple[Frontend, dict[str, Any]]:
++    installed_commit = _installed_reference_commit()
++    from huggingface_hub import snapshot_download
++    from kittenml.kittentts2_tiny.model import KittenTTS2Tiny
++
++    model_dir = snapshot_download(
++        repo_id=MODEL_REPOSITORY,
++        revision=MODEL_COMMIT,
++        cache_dir=str(cache_dir) if cache_dir else None,
++        allow_patterns=MODEL_FILES,
++        local_files_only=True,
++    )
++    config_path = Path(model_dir) / "config.json"
++    config = json.loads(config_path.read_text(encoding="utf-8"))
++
++    vocab_path = Path(model_dir) / "vocab.json"
++    vocab, vocab_digest = validate_model_vocabulary(vocab_path)
++    if config.get("name") != "Kitten TTS 2 Mini":
++        raise RuntimeError(f"unexpected model name in {config_path}: {config.get('name')!r}")
++    if set(config.get("languages", {})) != MODEL_LANGUAGES:
++        raise RuntimeError("pinned model config does not contain the expected 16 Mini languages")
++    if config.get("phonemizer") != "v2":
++        raise RuntimeError(f"unexpected model phonemizer: {config.get('phonemizer')!r}")
++
++    model = KittenTTS2Tiny(model_dir)
++
++    if model.vocab != vocab:
++        raise RuntimeError("KittenML loaded a vocabulary different from the verified pinned asset")
++    provenance = {
++        "code_repository": REFERENCE_CODE_REPOSITORY,
++        "code_commit": installed_commit,
++        "code_version": _distribution_version("kittenml"),
++        "model_repository": MODEL_REPOSITORY,
++        "model_commit": MODEL_COMMIT,
++        "model_name": config["name"],
++        "phonemizer": config["phonemizer"],
++        "languages": sorted(config["languages"]),
++        "model_config": str(config_path),
++
++        "vocabulary_sha256": vocab_digest,
++        "vocabulary_entries": len(vocab),
++        "token_framing": {
++            "prefix_id": MINI_FRAME_PREFIX,
++            "suffix_ids": [MINI_END_TOKEN, MINI_FRAME_PREFIX],
++        },
++        "dependencies": {
++            name: _distribution_version(name)
++            for name in ("misaki", "huggingface-hub", "torch", "espeakng_loader")
++        },
++        "python": sys.version,
++        "platform": platform.platform(),
++    }
++    return model.frontend, provenance
++
++
++def _failure_record(
++    record: CorpusRecord,
++    run_id: str,
++    provenance: dict[str, Any],
++    error: Exception,
++    duration_seconds: float,
++) -> dict[str, Any]:
++    return {
++        "schema_version": OUTPUT_SCHEMA,
++        "run_id": run_id,
++        "producer": "kittenml-reference",
++        "provenance": provenance,
++        "case_id": record["case_id"],
++        "language": record["language"],
++        "input_text": record["text"],
++        "duration_seconds": duration_seconds,
++        "status": "error",
++        "output": None,
++        "error": {"type": type(error).__name__, "message": str(error)},
++    }
++
++
++def capture_records(
++    records: Iterable[CorpusRecord],
++    frontend: Frontend | None,
++    provenance: dict[str, Any],
++    setup_error: Exception | None = None,
++) -> list[dict[str, Any]]:
++    """Capture one joinable success or explicit failure record for each corpus case."""
++    run_id = uuid.uuid4().hex
++    results: list[dict[str, Any]] = []
++    for record in records:
++        started = time.perf_counter()
++        try:
++            if setup_error is not None:
++                raise setup_error
++            if frontend is None:
++                raise RuntimeError("reference frontend was not initialized")
++            chunks, frontend_result = frontend(record["text"], record["language"])
++            result = {
++                "schema_version": OUTPUT_SCHEMA,
++                "run_id": run_id,
++                "producer": "kittenml-reference",
++                "provenance": provenance,
++                "case_id": record["case_id"],
++                "language": record["language"],
++                "input_text": record["text"],
++                "duration_seconds": time.perf_counter() - started,
++                "status": "ok",
++                "output": {
++                    "phoneme_chunks": list(chunks),
++                    "phonemes": frontend_result.phonemes,
++                    "fallback": list(frontend_result.fallback),
++                    "skipped": list(frontend_result.skipped),
++                    "dropped": list(frontend_result.dropped),
++                },
++                "error": None,
++            }
++        except Exception as error:
++            result = _failure_record(
++                record,
++                run_id,
++                provenance,
++                error,
++                time.perf_counter() - started,
++            )
++        results.append(result)
++    return results
++
++
++def _write_records(path: Path, records: Iterable[dict[str, Any]]) -> None:
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with path.open("w", encoding="utf-8", newline="\n") as output_file:
++        for record in records:
++            output_file.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--corpus", type=Path, required=True)
++    parser.add_argument("--output", type=Path, required=True)
++    parser.add_argument("--cache-dir", type=Path)
++    args = parser.parse_args(argv)
++
++    records = load_corpus(args.corpus)
++    provenance: dict[str, Any] = {
++        "code_repository": REFERENCE_CODE_REPOSITORY,
++        "code_commit": REFERENCE_CODE_COMMIT,
++        "model_repository": MODEL_REPOSITORY,
++        "model_commit": MODEL_COMMIT,
++        "dependencies": {
++            name: _distribution_version(name)
++            for name in ("kittenml", "misaki", "huggingface-hub", "torch", "espeakng_loader")
++        },
++        "python": sys.version,
++        "platform": platform.platform(),
++    }
++    frontend = None
++    setup_error = None
++    try:
++        frontend, loaded_provenance = _load_pinned_frontend(args.cache_dir)
++        provenance.update(loaded_provenance)
++    except Exception as error:
++        setup_error = error
++    results = capture_records(records, frontend, provenance, setup_error)
++    _write_records(args.output, results)
++    failed = sum(record["status"] != "ok" for record in results)
++    print(f"reference records: {len(results)}, failures: {failed}, output: {args.output}")
++    return 1 if failed else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/test_frontend_benchmark.py b/tests/test_frontend_benchmark.py
+new file mode 100644
+index 0000000..972b23d
+--- /dev/null
++++ b/tests/test_frontend_benchmark.py
+@@ -0,0 +1,542 @@
++import json
++import unicodedata
++from pathlib import Path
++
++import pytest
++
++from benchmarks.kitten_tts2.common import LANGUAGES, CorpusRecord, load_corpus
++
++CORPUS_PATH = Path(__file__).parents[1] / "benchmarks" / "kitten_tts2" / "corpus.jsonl"
++EXPECTED_SCRIPT_MARKERS = {
++    "en": ("LATIN",),
++    "de": ("LATIN",),
++    "es": ("LATIN",),
++    "it": ("LATIN",),
++    "pt": ("LATIN",),
++    "ru": ("CYRILLIC",),
++    "hi": ("DEVANAGARI",),
++    "da": ("LATIN",),
++    "fi": ("LATIN",),
++    "fr": ("LATIN",),
++    "ja": ("HIRAGANA", "CJK UNIFIED"),
++    "ko": ("HANGUL",),
++    "nl": ("LATIN",),
++    "sv": ("LATIN",),
++    "sw": ("LATIN",),
++    "tr": ("LATIN",),
++}
++
++
++def _write_corpus(path: Path, records: list[CorpusRecord]) -> None:
++    path.write_text(
++        "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
++        encoding="utf-8",
++    )
++
++
++def test_corpus_covers_all_mini_languages_with_stable_unique_ids():
++    records = load_corpus(CORPUS_PATH)
++
++    assert {record["language"] for record in records} == set(LANGUAGES)
++    assert len({record["case_id"] for record in records}) == len(records)
++    assert all(record["case_id"].startswith(f"{record['language']}-") for record in records)
++
++
++def test_corpus_contains_native_scripts_numbers_case_punctuation_and_combining_marks():
++    records = load_corpus(CORPUS_PATH)
++    texts_by_language = {
++        language: " ".join(record["text"] for record in records if record["language"] == language)
++        for language in LANGUAGES
++    }
++
++    for language, markers in EXPECTED_SCRIPT_MARKERS.items():
++        names = [unicodedata.name(character, "") for character in texts_by_language[language]]
++        assert any(marker in name for marker in markers for name in names), language
++
++    all_text = " ".join(record["text"] for record in records)
++    assert any(character.isdigit() for character in all_text)
++    assert any(unicodedata.category(character).startswith("P") for character in all_text)
++    assert any(character.isupper() for character in all_text)
++    assert any(character.islower() for character in all_text)
++    assert any(unicodedata.category(character).startswith("M") for character in all_text)
++
++
++def test_corpus_preserves_decomposed_input_text():
++    records = load_corpus(CORPUS_PATH)
++    case = next(record for record in records if record["case_id"] == "fr-combining")
++
++    assert "e\u0301" in case["text"]
++
++
++def test_load_corpus_rejects_duplicate_case_ids(tmp_path: Path):
++    records = load_corpus(CORPUS_PATH)
++    records.append(dict(records[0]))
++    path = tmp_path / "duplicate.jsonl"
++    _write_corpus(path, records)
++
++    with pytest.raises(ValueError, match="duplicate case_id"):
++        load_corpus(path)
++
++
++def test_load_corpus_rejects_invalid_record_shape(tmp_path: Path):
++    records = load_corpus(CORPUS_PATH)
++    records[0]["extra"] = "not allowed"  # type: ignore[typeddict-unknown-key]
++    path = tmp_path / "invalid-shape.jsonl"
++    _write_corpus(path, records)
++
++    with pytest.raises(ValueError, match="expected exactly"):
++        load_corpus(path)
++
++
++def test_load_corpus_rejects_unsupported_language(tmp_path: Path):
++    records = load_corpus(CORPUS_PATH)
++    records[0]["language"] = "xx"
++    path = tmp_path / "unsupported-language.jsonl"
++    _write_corpus(path, records)
++
++    with pytest.raises(ValueError, match="unsupported language"):
++        load_corpus(path)
++
++
++def test_load_corpus_rejects_missing_language(tmp_path: Path):
++    records = load_corpus(CORPUS_PATH)
++    records = [record for record in records if record["language"] != "ko"]
++    path = tmp_path / "missing-language.jsonl"
++    _write_corpus(path, records)
++
++    with pytest.raises(ValueError, match="missing language records: ko"):
++        load_corpus(path)
++
++
++def _reference_result(phonemes: str):
++    from types import SimpleNamespace
++
++    return SimpleNamespace(phonemes=phonemes, fallback=[], skipped=[], dropped=[])
++
++
++def test_reference_capture_preserves_provenance_output_and_timing():
++    from benchmarks.kitten_tts2.run_reference import capture_records
++
++    records = load_corpus(CORPUS_PATH)
++    provenance = {"code_commit": "pinned", "model_commit": "model-pinned"}
++
++    def frontend(text: str, language: str):
++        return [f"{language}:{text}"], _reference_result(f"{language}:{text}")
++
++    results = capture_records(records, frontend, provenance)
++
++    assert len(results) == len(records)
++    assert all(result["schema_version"] == "kitten-frontend-benchmark/1" for result in results)
++    assert all(result["status"] == "ok" for result in results)
++    assert all(result["provenance"] == provenance for result in results)
++    assert all(result["duration_seconds"] >= 0 for result in results)
++    assert results[0]["case_id"] == records[0]["case_id"]
++    assert results[0]["input_text"] == records[0]["text"]
++    assert results[0]["output"]["phonemes"] == f"{records[0]['language']}:{records[0]['text']}"
++
++
++def test_reference_capture_records_missing_resources_for_each_case():
++    from benchmarks.kitten_tts2.run_reference import capture_records
++
++    records = load_corpus(CORPUS_PATH)
++    results = capture_records(records, None, {}, RuntimeError("pinned resources unavailable"))
++
++    assert len(results) == len(records)
++    assert all(result["status"] == "error" for result in results)
++    assert all(result["error"]["message"] == "pinned resources unavailable" for result in results)
++    assert [result["case_id"] for result in results] == [record["case_id"] for record in records]
++
++
++def test_reference_capture_records_case_errors_and_continues():
++    from benchmarks.kitten_tts2.run_reference import capture_records
++
++    records = load_corpus(CORPUS_PATH)
++
++    def frontend(text: str, language: str):
++        if language == "ja":
++            raise LookupError("Japanese G2P resource unavailable")
++        return [text], _reference_result(text)
++
++    results = capture_records(records, frontend, {})
++
++    assert sum(result["status"] == "error" for result in results) == 1
++    japanese = next(result for result in results if result["language"] == "ja")
++    assert japanese["error"]["type"] == "LookupError"
++    assert all(result["status"] == "ok" for result in results if result["language"] != "ja")
++
++
++def test_reference_capture_rejects_unpinned_installed_source(monkeypatch):
++    import benchmarks.kitten_tts2.run_reference as reference
++
++    class Distribution:
++        @staticmethod
++        def read_text(name: str) -> str:
++            assert name == "direct_url.json"
++            return json.dumps({"vcs_info": {"commit_id": "different-commit"}})
++
++    monkeypatch.setattr(reference.importlib.metadata, "distribution", lambda name: Distribution())
++
++    with pytest.raises(RuntimeError, match="does not match pinned"):
++        reference._installed_reference_commit()
++
++
++def _candidate_session(language: str, fail_text: str | None = None):
++    from types import SimpleNamespace
++
++    from benchmarks.kitten_tts2.run_candidate import CandidateSession
++
++    class Frontend:
++        pronunciation_identity = ()
++
++        def __init__(self) -> None:
++            self.closed = False
++
++        def phonemize_prepared(self, text: str):
++            if text == fail_text:
++                raise RuntimeError("candidate case failed")
++            return SimpleNamespace(
++                raw_phonemes=f"raw:{language}:{text}",
++                phonemes=f"prepared:{language}:{text}",
++                token_ids=(0, 10, 0),
++                dropped_symbols=(),
++                pronunciation_trace=(),
++                diagnostics=(),
++            )
++
++        def close(self) -> None:
++            self.closed = True
++
++    frontend = Frontend()
++    return CandidateSession(frontend, {"language": language}), frontend
++
++
++def test_candidate_capture_keeps_raw_prepared_and_legacy_ids_distinct():
++    from benchmarks.kitten_tts2.run_candidate import LEGACY_ID_CONTRACT, capture_records
++
++    records = load_corpus(CORPUS_PATH)
++    sessions = {}
++
++    def factory(language: str):
++        session, frontend = _candidate_session(language)
++        sessions[language] = (session, frontend)
++        return session
++
++    results = capture_records(records, factory)
++    first = results[0]
++
++    assert all(result["status"] == "ok" for result in results)
++    assert first["output"]["raw_phonemes"].startswith("raw:")
++    assert first["output"]["prepared_phonemes"].startswith("prepared:")
++    assert first["output"]["legacy_token_ids"] == [0, 10, 0]
++    assert first["output"]["raw_phonemes"] != first["output"]["prepared_phonemes"]
++    assert LEGACY_ID_CONTRACT in first["provenance"]["codec_contract"]
++    assert set(sessions) == set(LANGUAGES)
++    assert all(frontend.closed for _, frontend in sessions.values())
++
++
++def test_candidate_capture_records_factory_and_case_errors():
++    from benchmarks.kitten_tts2.run_candidate import capture_records
++
++    records = load_corpus(CORPUS_PATH)
++    failed_text = next(record["text"] for record in records if record["case_id"] == "fr-combining")
++    sessions = {}
++
++    def factory(language: str):
++        if language == "ja":
++            raise LookupError("candidate language unavailable")
++        session, frontend = _candidate_session(language, failed_text)
++        sessions[language] = (session, frontend)
++        return session
++
++    results = capture_records(records, factory)
++    japanese = next(result for result in results if result["language"] == "ja")
++    french = next(result for result in results if result["case_id"] == "fr-combining")
++    french_basic = next(result for result in results if result["case_id"] == "fr-basic")
++
++    assert japanese["status"] == "error"
++    assert japanese["error"]["type"] == "LookupError"
++    assert french["status"] == "error"
++    assert french["error"]["message"] == "candidate case failed"
++    assert french_basic["status"] == "ok"
++
++
++def test_ipa_conversion_applies_only_explicit_mappings_and_preserves_input():
++    from benchmarks.kitten_tts2.ipa import convert_model_notation
++
++    original = "tεst, ʧat!"
++    converted = convert_model_notation(original)
++
++    assert converted.original == original
++    assert converted.ipa == "tɛst t͡ʃat"
++    assert converted.status == "converted"
++    assert [mapping["source"] for mapping in converted.mappings] == ["ε", "ʧ"]
++    assert [item["symbol"] for item in converted.removed_punctuation] == [",", "!"]
++
++
++def test_ipa_conversion_preserves_stress_and_combining_marks():
++    from benchmarks.kitten_tts2.ipa import convert_model_notation
++
++    original = "ˈCafe\u0301"
++    converted = convert_model_notation(original)
++
++    assert converted.status == "converted"
++    assert converted.ipa == original
++    assert converted.original == original
++
++
++def test_ipa_conversion_reports_unknown_symbols_as_unscored():
++    from benchmarks.kitten_tts2.ipa import convert_model_notation
++
++    converted = convert_model_notation("p⌘")
++
++    assert converted.status == "unscored"
++    assert converted.ipa is None
++    assert converted.unsupported_symbols == (
++        {"offset": 1, "symbol": "⌘", "codepoint": "U+2318"},
++    )
++    assert "evidence-backed" in converted.reason
++
++
++def test_ipa_conversion_marks_punctuation_only_output_unscored():
++    from benchmarks.kitten_tts2.ipa import convert_model_notation
++
++    converted = convert_model_notation("!?…")
++
++    assert converted.status == "unscored"
++    assert converted.ipa is None
++    assert converted.reason == "no phonetic symbols remain after punctuation removal"
++
++
++def test_pinned_mini_vocabulary_and_framing_contract():
++    from benchmarks.kitten_tts2.run_reference import (
++        MINI_END_TOKEN,
++        MINI_FRAME_PREFIX,
++        MODEL_VOCAB_ENTRIES,
++        MODEL_VOCAB_EXPECTED_IDS,
++        MODEL_VOCAB_SHA256,
++        encode_mini_token_ids,
++    )
++
++    vocab = {**MODEL_VOCAB_EXPECTED_IDS, "(": 12, ")": 13}
++
++    assert MODEL_VOCAB_SHA256 == "b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851"
++    assert MODEL_VOCAB_ENTRIES == 120
++    assert MODEL_VOCAB_EXPECTED_IDS["a"] == 43
++    assert MODEL_VOCAB_EXPECTED_IDS["ɡ"] == 92
++    assert encode_mini_token_ids("a(),", vocab) == [0, 43, 12, 13, 3, 10, 0]
++    assert encode_mini_token_ids("a⌘", vocab) == [0, 43, 10, 0]
++    assert MINI_FRAME_PREFIX == 0
++    assert MINI_END_TOKEN == 10
++
++
++def test_pinned_vocabulary_validator_checks_digest_and_selected_ids(tmp_path: Path, monkeypatch):
++    import hashlib
++
++    from benchmarks.kitten_tts2 import run_reference
++
++    raw = json.dumps({"a": 43, "ɡ": 92}, separators=(",", ":")).encode()
++    path = tmp_path / "vocab.json"
++    path.write_bytes(raw)
++    monkeypatch.setattr(run_reference, "MODEL_VOCAB_SHA256", hashlib.sha256(raw).hexdigest())
++    monkeypatch.setattr(run_reference, "MODEL_VOCAB_ENTRIES", 2)
++    monkeypatch.setattr(run_reference, "MODEL_VOCAB_EXPECTED_IDS", {"a": 43, "ɡ": 92})
++
++    vocab, digest = run_reference.validate_model_vocabulary(path)
++
++    assert vocab == {"a": 43, "ɡ": 92}
++    assert digest == hashlib.sha256(raw).hexdigest()
++
++
++def _benchmark_output_record(
++    producer: str,
++    case_id: str,
++    input_text: str = "Example text.",
++    language: str = "en",
++    phonemes: str = "pa",
++    status: str = "ok",
++    chunks: list[str] | None = None,
++):
++    record = {
++        "schema_version": "kitten-frontend-benchmark/1",
++        "run_id": f"{producer}-run",
++        "producer": producer,
++        "provenance": {"producer": producer},
++        "case_id": case_id,
++        "language": language,
++        "input_text": input_text,
++        "duration_seconds": 0.01,
++        "status": status,
++        "error": {"type": "RuntimeError", "message": "stub error"} if status == "error" else None,
++    }
++    if status == "error":
++        record["output"] = None
++    elif producer == "kittenml-reference":
++        record["output"] = {
++            "phonemes": phonemes,
++            "phoneme_chunks": chunks if chunks is not None else [phonemes],
++        }
++    else:
++        record["output"] = {
++            "raw_phonemes": phonemes,
++            "prepared_phonemes": phonemes,
++            "legacy_token_ids": [0, 10, 0],
++        }
++    return record
++
++
++def _fake_comparison(classification: str, distance: float):
++    from types import SimpleNamespace
++
++    segmental = SimpleNamespace(
++        distance=distance,
++        raw_cost=distance * 2,
++        denominator=2.0,
++        metric="feature-align/1",
++        metric_version="1",
++        profile_version=None,
++        backend="panphon",
++        backend_version="0.22.2",
++        feature_set="ipa",
++    )
++    return SimpleNamespace(
++        classification=classification,
++        segment_equal=classification in {"stress_only", "exact"},
++        stress_equal=classification != "stress_only",
++        segment_relation="exact" if classification in {"stress_only", "exact"} else "different",
++        segmental=segmental,
++        stress_operations=(),
++    )
++
++
++def test_comparison_reports_stress_and_segmental_classifications_and_distributions():
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = [
++        _benchmark_output_record("kittenml-reference", "en-stress", phonemes="ˈpa"),
++        _benchmark_output_record("kittenml-reference", "en-segment", phonemes="pa"),
++    ]
++    candidate = [
++        _benchmark_output_record("kitteng2p-candidate", "en-stress", phonemes="pa"),
++        _benchmark_output_record("kitteng2p-candidate", "en-segment", phonemes="ta"),
++    ]
++
++    def compare(source: str, target: str):
++        classification = "stress_only" if source.startswith("ˈ") else "segmental"
++        return _fake_comparison(classification, 0.0 if classification == "stress_only" else 0.5)
++
++    report = compare_records(reference, candidate, compare)
++
++    assert report["phonodist_profile"] == "universal"
++    assert report["counts"]["scored"] == 2
++    assert report["languages"]["en"]["stress_classifications"] == {
++        "segmental": 1,
++        "stress_only": 1,
++    }
++    assert report["languages"]["en"]["feature_distance_distribution"]["values"] == [0.0, 0.5]
++    assert report["languages"]["en"]["exact_string_match_count"] == 0
++
++
++def test_comparison_reports_unknown_ipa_and_chunked_results_as_unscored():
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = [
++        _benchmark_output_record("kittenml-reference", "en-unknown", phonemes="p⌘"),
++        _benchmark_output_record(
++            "kittenml-reference", "en-chunked", phonemes="pa | ta", chunks=["pa", "ta"]
++        ),
++    ]
++    candidate = [
++        _benchmark_output_record("kitteng2p-candidate", "en-unknown", phonemes="pa"),
++        _benchmark_output_record("kitteng2p-candidate", "en-chunked", phonemes="pata"),
++    ]
++
++    report = compare_records(reference, candidate, lambda source, target: None)
++
++    assert report["counts"]["unscored"] == 2
++
++    assert report["counts"]["not_scored"] == 2
++    assert report["languages"]["en"]["not_scored_count"] == 2
++    unknown = next(result for result in report["results"] if result["case_id"] == "en-unknown")
++    chunked = next(result for result in report["results"] if result["case_id"] == "en-chunked")
++    assert unknown["conversions"]["reference"]["unsupported_symbols"][0]["codepoint"] == "U+2318"
++    assert chunked["reference_chunks"] == ["pa", "ta"]
++    assert "kept separate" in chunked["reason"]
++
++
++def test_comparison_reports_input_mismatch_missing_ids_and_one_sided_failures():
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = [
++        _benchmark_output_record("kittenml-reference", "en-same", input_text="one"),
++        _benchmark_output_record("kittenml-reference", "en-ref-only"),
++        _benchmark_output_record("kittenml-reference", "en-error"),
++    ]
++    candidate = [
++        _benchmark_output_record("kitteng2p-candidate", "en-same", input_text="two"),
++        _benchmark_output_record("kitteng2p-candidate", "en-candidate-only"),
++        _benchmark_output_record("kitteng2p-candidate", "en-error", status="error"),
++    ]
++
++    report = compare_records(reference, candidate, lambda source, target: None)
++    statuses = {result["case_id"]: result["status"] for result in report["results"]}
++
++    assert statuses["en-same"] == "input_mismatch"
++    assert statuses["en-ref-only"] == "missing_candidate"
++    assert statuses["en-candidate-only"] == "missing_reference"
++    assert statuses["en-error"] == "candidate_error"
++    assert report["counts"]["input_mismatches"] == 1
++    assert report["counts"]["reference_failures"] == 1
++    assert report["counts"]["candidate_failures"] == 2
++
++
++def test_comparison_rejects_duplicate_case_ids_and_mixed_runs():
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = _benchmark_output_record("kittenml-reference", "en-one")
++    candidate = _benchmark_output_record("kitteng2p-candidate", "en-one")
++
++    with pytest.raises(ValueError, match="duplicate case_id"):
++        compare_records([reference, dict(reference)], [candidate], lambda source, target: None)
++
++    other = dict(reference, case_id="en-two", run_id="another-run")
++    with pytest.raises(ValueError, match="mixes multiple run IDs"):
++        compare_records([reference, other], [candidate], lambda source, target: None)
++
++
++def test_phonodist_integration_classifies_stress_and_segmental_differences():
++    pytest.importorskip("phonodist")
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = [
++        _benchmark_output_record("kittenml-reference", "en-stress", phonemes="ˈpa"),
++        _benchmark_output_record("kittenml-reference", "en-segment", phonemes="pa"),
++    ]
++    candidate = [
++        _benchmark_output_record("kitteng2p-candidate", "en-stress", phonemes="pa"),
++        _benchmark_output_record("kitteng2p-candidate", "en-segment", phonemes="ta"),
++    ]
++
++    report = compare_records(reference, candidate)
++    classifications = {
++        result["case_id"]: result["comparison"]["classification"] for result in report["results"]
++    }
++
++    assert classifications == {"en-stress": "stress_only", "en-segment": "segmental"}
++
++
++def test_comparison_counts_exact_raw_string_matches():
++    from benchmarks.kitten_tts2.compare import compare_records
++
++    reference = [_benchmark_output_record("kittenml-reference", "en-identical", phonemes="pa")]
++    candidate = [_benchmark_output_record("kitteng2p-candidate", "en-identical", phonemes="pa")]
++
++    report = compare_records(
++        reference,
++        candidate,
++        lambda source, target: _fake_comparison("exact", 0.0),
++    )
++
++    assert report["counts"]["exact_string_matches"] == 1
++    assert report["languages"]["en"]["exact_string_match_count"] == 1
++    assert report["languages"]["en"]["exact_string_match_rate"] == 1.0
++    assert report["representative_differences"] == []

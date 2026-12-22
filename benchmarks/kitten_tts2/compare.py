@@ -295,7 +295,6 @@ def _summary_for_language(language: str, results: list[dict[str, Any]]) -> dict[
         ),
         "exact_string_match_count": exact_count,
         "exact_string_match_rate": exact_count / len(scored) if scored else None,
-
         "exact_string_match_rate_denominator": len(scored),
         "not_scored_count": len(language_results) - len(scored),
         "stress_classifications": dict(sorted(classifications.items())),
@@ -355,17 +354,12 @@ def compare_records(
 
     scored = [result for result in results if result["status"] == "scored"]
     differences = [result for result in scored if not result["exact_string_match"]]
-    differences.sort(
-        key=lambda result: result["comparison"]["feature_distance"], reverse=True
-    )
-    all_languages = {
-        language: _summary_for_language(language, results) for language in LANGUAGES
-    }
+    differences.sort(key=lambda result: result["comparison"]["feature_distance"], reverse=True)
+    all_languages = {language: _summary_for_language(language, results) for language in LANGUAGES}
     counts = {
         "case_ids": len(results),
         "scored": len(scored),
         "unscored": sum(result["status"] == "unscored" for result in results),
-
         "not_scored": len(results) - len(scored),
         "reference_failures": sum(
             result["status"] in {"reference_error", "both_error", "missing_reference"}
@@ -376,7 +370,6 @@ def compare_records(
             for result in results
         ),
         "input_mismatches": sum(result["status"] == "input_mismatch" for result in results),
-
         "missing_reference_records": sum(
             result["status"] == "missing_reference" for result in results
         ),

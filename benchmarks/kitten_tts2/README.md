@@ -6,7 +6,6 @@ This isolated benchmark compares the phoneme strings produced by the official Ki
 
 The reference source is `KittenML/KittenTTS` at code commit `7dbd28f8d5183a2c1657675977813c91fb6d2c0c`. The model/configuration snapshot is `KittenML/kitten-tts-2-mini` at model commit `8e89ae2a718ee4bb893c67d67657e520e6112faf`. The pinned model card identifies the 16 language codes as `en`, `de`, `es`, `it`, `pt`, `ru`, `hi`, `da`, `fi`, `fr`, `ja`, `ko`, `nl`, `sv`, `sw`, and `tr`, and its config selects phonemizer `v2`.
 
-
 The pinned Mini `vocab.json` has SHA-256 `b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851` and 120 symbol entries. Selected contract IDs include `a` = 43, `ɡ` = 92, `ɛ` = 86, `ˈ` = 156, and `ˌ` = 157. The reference contract verifies the whole-file digest and selected IDs before capture; the pinned source frames Mini IDs as `[0, *character_ids, 10, 0]`. This contract is separate from KittenG2P's legacy mapping.
 
 The pinned GitHub source has an Apache-2.0 `LICENSE`; the pinned Hugging Face model card declares Apache-2.0 for the model, voice packs, and bundled G2P files. The source `setup.py` at the pinned code revision still carries an MIT classifier, which conflicts with the repository license file. Preserve this discrepancy in any redistribution review and obtain maintainer clarification if legal certainty is required. Do not copy upstream model files into this repository.
@@ -69,7 +68,6 @@ python -m benchmarks.kitten_tts2.compare \
 
 A capture command writes one record per corpus case even when setup or an individual case fails, then returns non-zero if failures were recorded. Preserve that file and run the comparison separately so the report includes both sides' errors. The comparison rejects missing or mismatched joins with a non-zero status; unsupported IPA and reference chunking remain explicit unscored report rows.
 
-
 The report includes raw-string exact-match counts and rates over scored pairs, per-language feature-distance distributions and stress classifications, both failure counts, and explicit scored/not-scored denominators. It also retains conversion evidence, representative mismatches, and reference/candidate/phonodist provenance.
 
 The initial corpus is short to avoid changing or conflating production chunking. If the reference returns multiple chunks for a longer input, retain the chunks as a separate diagnostic and do not silently flatten them into whole-request output. Record unavailable resources, unsupported languages, per-case errors, unknown notation, and unscored comparisons rather than presenting them as successful coverage.
@@ -77,7 +75,6 @@ The initial corpus is short to avoid changing or conflating production chunking.
 ## Comparison limits
 
 KittenG2P's legacy codec framing and token IDs are not verified Mini IDs. Preserve candidate raw phonemes, prepared phonemes, and legacy IDs under distinct names. IPA conversion must be evidence-backed; retain original notation and count any unknown or ambiguous mapping as unscored. Use phonodist universal feature mode unless a justified profile is explicitly identified. Its feature distance ignores stress, so report structural stress diagnostics separately. A zero feature distance is not proof of raw-string identity, correct pronunciation, or correct synthesis.
-
 
 The scoring conversion records every change and keeps the original model string. The pinned Kitten phonemizer folds Greek epsilon `ε` to `ɛ` in its `FOLD` table. The benchmark also canonicalizes IPA affricate ligatures `ʤ` and `ʧ` to `d͡ʒ` and `t͡ʃ`, which the pinned phonodist/PanPhon backend supports, and removes punctuation only from the scoring view. Other symbols without an evidence-backed mapping are marked unscored with their codepoints; they are not silently discarded. Stress marks and combining IPA marks are preserved for structural comparison.
 
@@ -88,7 +85,6 @@ The scoring conversion records every change and keeps the original model string.
 - [phonodist v0.1.2 IPA comparison contract](https://github.com/buchwandler/phonodist/blob/v0.1.2/docs/COMPARISON.md)
 
 The benchmark does not add Misaki, PyTorch, synthesis, model downloads, voice selection, audio comparison, multilingual production support, API changes, or a distance threshold to KittenG2P. Frontend and BART decisions are deferred until the measurements are reviewed.
-
 
 ## Current offline execution evidence
 
