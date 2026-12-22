@@ -1,0 +1,27 @@
+rows:
+  - sha: 5f36b7ae8b0184464bcd53e90dee9cceca5ed375
+    inspected: true
+    inspected_paths:
+      - README.md
+      - docs/api.md
+      - docs/architecture.md
+      - docs/codec.md
+      - kitteng2p/__init__.py
+      - kitteng2p/api.py
+      - kitteng2p/data/tts2/profiles.json
+      - kitteng2p/data/tts2/vocab_v1.json
+      - kitteng2p/data/tts2/vocab_v2.json
+      - kitteng2p/profiles.py
+      - kitteng2p/tts2.py
+      - kitteng2p/types.py
+      - pyproject.toml
+      - tests/test_packaging.py
+      - tests/test_tts2_api.py
+      - tests/test_tts2_profiles.py
+    observed_behavior: "Adds model-specific multilingual TTS 2 profiles and frontend with vocabulary encoding, eSpeak language selection, pronunciation overrides, lexicons, and diagnostics."
+    public_impact: public
+    decision: accepted
+    target_entry_key: null
+    target_entry_id: null
+    notes: ""
+    stale: false

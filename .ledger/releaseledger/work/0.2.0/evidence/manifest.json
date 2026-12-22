@@ -1,0 +1,41 @@
+{
+  "candidate_count": 1,
+  "candidates": [
+    {
+      "additions": 887,
+      "deletions": 37,
+      "patch_file": "5f36b7ae8b0184464bcd53e90dee9cceca5ed375.patch",
+      "patch_sha256": "c38af9797ae0f49211f1d546dfc5875b0b8fab5b047db4de1ec2d1ee7a44124d",
+      "paths": [
+        "README.md",
+        "docs/api.md",
+        "docs/architecture.md",
+        "docs/codec.md",
+        "kitteng2p/__init__.py",
+        "kitteng2p/api.py",
+        "kitteng2p/data/tts2/profiles.json",
+        "kitteng2p/data/tts2/vocab_v1.json",
+        "kitteng2p/data/tts2/vocab_v2.json",
+        "kitteng2p/profiles.py",
+        "kitteng2p/tts2.py",
+        "kitteng2p/types.py",
+        "pyproject.toml",
+        "tests/test_packaging.py",
+        "tests/test_tts2_api.py",
+        "tests/test_tts2_profiles.py"
+      ],
+      "sha": "5f36b7ae8b0184464bcd53e90dee9cceca5ed375",
+      "short_sha": "5f36b7a",
+      "source_ref": "git:5f36b7ae8b0184464bcd53e90dee9cceca5ed375"
+    }
+  ],
+  "git_base_ref": "df8d0253055439cc2cd32f294b289cf9ec15dc80",
+  "git_base_sha": "df8d0253055439cc2cd32f294b289cf9ec15dc80",
+  "git_head_ref": "5f36b7ae8b0184464bcd53e90dee9cceca5ed375",
+  "git_head_sha": "5f36b7ae8b0184464bcd53e90dee9cceca5ed375",
+  "git_object_format": "sha1",
+  "include_merges": "nontrivial",
+  "object_type": "git_evidence_manifest",
+  "release_version": "0.2.0",
+  "schema_version": 1
+}

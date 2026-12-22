@@ -1,0 +1,1202 @@
+ README.md                         |  45 +++++++--
+ docs/api.md                       |  12 ++-
+ docs/architecture.md              |  26 +++++
+ docs/codec.md                     |   4 +
+ kitteng2p/__init__.py             |   5 +
+ kitteng2p/api.py                  |  80 ++++++++++-----
+ kitteng2p/data/tts2/profiles.json |  59 +++++++++++
+ kitteng2p/data/tts2/vocab_v1.json | 121 +++++++++++++++++++++++
+ kitteng2p/data/tts2/vocab_v2.json | 122 +++++++++++++++++++++++
+ kitteng2p/profiles.py             |  54 ++++++++++
+ kitteng2p/tts2.py                 | 200 ++++++++++++++++++++++++++++++++++++++
+ kitteng2p/types.py                |   1 +
+ pyproject.toml                    |   2 +-
+ tests/test_packaging.py           |   5 +-
+ tests/test_tts2_api.py            | 121 +++++++++++++++++++++++
+ tests/test_tts2_profiles.py       |  67 +++++++++++++
+ 16 files changed, 887 insertions(+), 37 deletions(-)
+
+diff --git a/README.md b/README.md
+index 89c6937..3c3a5dc 100644
+--- a/README.md
++++ b/README.md
+@@ -1,13 +1,13 @@
+ # kitteng2p
+
+-Independent phoneme and token-ID frontend targeting the public KittenTTS v0.8
+-text-cleaner contract.
++Independent phoneme and token-ID frontends for public KittenTTS v0.8 and Kitten TTS 2.
++The v0.8 API keeps its text-cleaner contract; TTS 2 profiles use each family's
++model-specific vocabulary, folds, and framing.
+
+-`kitteng2p` turns prepared, speakable text into eSpeak phonemes, Kitten-prepared
+-phoneme text, character IDs, and model framing `(0, *ids, 10, 0)`. It does not
+-synthesize audio, load ONNX models, download voices, or perform written-to-spoken
+-semantic normalization. Callers prepare dates, currencies, units, URLs, and
+-abbreviations before phonemization.
++`kitteng2p` turns prepared, speakable text into phonemes and framed model IDs. It
++does not synthesize audio, load ONNX models, download voices, or perform
++written-to-spoken semantic normalization. Callers prepare dates, currencies,
++units, URLs, abbreviations, and English normalization before phonemization.
+
+ The package has a flat layout and uses `setuptools-scm` for dynamic versioning.
+
+@@ -45,6 +45,37 @@ print(result.dropped_symbols)
+ The result's `token_ids` already include model framing. The convenience
+ functions `phonemes()` and `phoneme_ids()` create and close a temporary frontend.
+
++## Kitten TTS 2 profiles
++
++The package includes the G2P profile metadata and phoneme vocabularies for the
++supported Kitten TTS 2 families. Nano and Pico use v1 folding and support
++English, German, Spanish, French, Hindi, Italian, Portuguese, and Russian. Mini
++uses v2 folding and supports Danish, German, English, Spanish, Finnish, French,
++Hindi, Italian, Japanese, Korean, Dutch, Portuguese, Russian, Swedish, Swahili,
++and Turkish. `load_tts2_profile(family, language)` exposes the packaged model
++vocabulary, eSpeak language mapping, and `(0, *ids, 10, 0)` framing contract.
++
++KittenSynth owns synthesis models, voice aliases, and English raw-text
++normalization. `kitteng2p` accepts already prepared text and owns the TTS 2 G2P
++profiles and vocabularies.
++
++Use the model-specific TTS 2 frontend when selecting a Nano, Pico, or Mini
++profile:
++
++```python
++from kitteng2p import KittenTTS2G2P
++
++with KittenTTS2G2P("mini", "ja") as g2p:
++    result = g2p.phonemize_prepared("準備済みのテキスト")
++
++print(result.phonemes)
++print(result.token_ids)
++print(result.dropped_symbols)
++```
++
++This API accepts prepared text. KittenSynth owns and applies English raw-text
++normalization before calling it.
++
+ ## G2Lex sources and occurrence context
+
+ The default configuration remains eSpeak-only. To opt in to named Lexphon catalog entries or local IPA `.g2lex` files, configure the source stack explicitly. Local files are evaluated in the order supplied, followed by named selectors in the order supplied; source misses fall through to later sources and then eSpeak. Selected IPA values are checked against Kitten's codec and unsupported symbols fail instead of being silently dropped.
+diff --git a/docs/api.md b/docs/api.md
+index e82a95e..91ced2d 100644
+--- a/docs/api.md
++++ b/docs/api.md
+@@ -7,6 +7,16 @@
+    :members:
+ ```
+
++## Kitten TTS 2 frontend
++
++```{eval-rst}
++.. autoclass:: kitteng2p.KittenTTS2G2P
++   :members:
++.. autoclass:: kitteng2p.KittenTTS2Profile
++   :members:
++.. autofunction:: kitteng2p.load_tts2_profile
++```
++
+ ## Configuration
+
+ ```{eval-rst}
+@@ -50,7 +60,7 @@ Linguistic tokens are optional source-aligned annotations; they do not define or
+
+ ```{eval-rst}
+ .. autoclass:: kitteng2p.PhonemizeResult
+-   :members: ids, pronunciation_trace, diagnostics
++   :members: ids, pronunciation_trace, diagnostics, unpronounceable_words
+    :exclude-members: text, raw_phonemes, phonemes, token_ids, language, dropped_symbols
+ ```
+
+diff --git a/docs/architecture.md b/docs/architecture.md
+index a4d067d..d3248a6 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -2,6 +2,28 @@
+
+ `kitteng2p` is the Kitten-specific frontend between prepared text and KittenTTS input IDs. It owns source selection and occurrence-level pronunciation decisions without depending on KittenSynth or VoiceRender.
+
++## Kitten TTS 2 profiles
++
++The package includes the model-specific G2P profile metadata and phoneme
++vocabularies used by KittenSynth's supported TTS 2 families. Nano and Pico use
++v1 folding and the v1 vocabulary for English, German, Spanish, French, Hindi,
++Italian, Portuguese, and Russian. Mini uses v2 folding and the v2 vocabulary
++for Danish, German, English, Spanish, Finnish, French, Hindi, Italian, Japanese,
++Korean, Dutch, Portuguese, Russian, Swedish, Swahili, and Turkish. Each profile
++maps the model language to its eSpeak voice and declares the shared frame
++`(0, *ids, 10, 0)`. The v1/v2 fold sets and vocabulary are model assets, not
++runtime dependencies on Misaki or kokorog2p.
++
++`kitteng2p` owns these G2P profiles and vocabularies. KittenSynth continues to
++own synthesis models, voice aliases, and English raw-text normalization. The
++normalization runs before calling the prepared-text G2P API.
++
++The TTS 2 fold mappings are adapted from KittenML's `phonemize_multi.py` and
++`phonemize_v2.py` training frontends (Apache-2.0). The runtime uses
++`espeakng-runtime` and reuses `g2lex`/`lexphon` for optional pronunciation
++sources. `kitteng2p` applies the model-specific folding and vocabulary encoding;
++it has no Misaki or kokorog2p runtime dependency.
++
+ ```text
+ prepared text + optional linguistic tokens / request-local IPA spans
+        |
+@@ -29,6 +51,10 @@ explicit span -> ordered local G2Lex files -> ordered named Lexphon sources
+                     tuple[int, ...]
+ ```
+
++For TTS 2, `KittenTTS2G2P` uses the selected profile's eSpeak voice, applies the
++family's v1/v2 folds, encodes directly with that family's packaged vocabulary,
++and adds the model frame. It does not pass TTS 2 IDs through the v0.8 codec.
++
+ With no selected lexicons, tokens, or explicit overrides, the original whole-request eSpeak path is retained. Catalog discovery is metadata-only; named data is provisioned only when selected and allowed by the configured data policy. Local files are explicit paths, validated by content hash, logical hash, locale, and IPA encoding. No filesystem scan is performed.
+
+ The G2Lex runtime uses ordered source precedence: request-local override, local files, named sources, contextual fallback, then eSpeak. Within each tagged record, the selector order is exact tag, broad POS, context/sense selector, and `DEFAULT`. Every non-eSpeak decision is represented in the per-occurrence pronunciation trace. Selected lexicon IPA and explicit IPA overrides are rejected if encoding would drop unsupported Kitten symbols; ordinary eSpeak output retains its existing `dropped_symbols` behavior.
+diff --git a/docs/codec.md b/docs/codec.md
+index b0a5e51..aadd2a3 100644
+--- a/docs/codec.md
++++ b/docs/codec.md
+@@ -3,6 +3,10 @@
+ The codec converts eSpeak phoneme text into the character IDs expected by the
+ public KittenTTS v0.8 text-cleaner contract.
+
++This v0.8 codec is separate from the model-specific TTS 2 profiles. Use
++`KittenTTS2G2P` for TTS 2 so IDs are encoded with the selected family's
++vocabulary and folding rules.
++
+ ## Stages
+
+ ```text
+diff --git a/kitteng2p/__init__.py b/kitteng2p/__init__.py
+index 2ec3b46..846c19b 100644
+--- a/kitteng2p/__init__.py
++++ b/kitteng2p/__init__.py
+@@ -16,6 +16,8 @@ from .codec import (
+ from .config import KittenG2PConfig
+ from .errors import BackendUnavailableError, KittenG2PError, PhonemizationError
+ from .lexicons import discover_lexicons, inspect_g2lex_file
++from .profiles import KittenTTS2Profile, load_tts2_profile
++from .tts2 import KittenTTS2G2P
+ from .types import (
+     G2LexFileInspection,
+     G2LexFileRef,
+@@ -42,6 +44,7 @@ __all__ = [
+     "G2LexFileRef",
+     "KittenG2P",
+     "KittenG2PConfig",
++    "KittenTTS2G2P",
+     "KittenG2PError",
+     "LexiconDiscoveryResult",
+     "LinguisticToken",
+@@ -61,5 +64,7 @@ __all__ = [
+     "phoneme_ids",
+     "phonemes",
+     "phonemize_prepared",
++    "KittenTTS2Profile",
++    "load_tts2_profile",
+     "prepare_phoneme_text",
+ ]
+diff --git a/kitteng2p/api.py b/kitteng2p/api.py
+index 0eca96c..17111c9 100644
+--- a/kitteng2p/api.py
++++ b/kitteng2p/api.py
+@@ -1,7 +1,7 @@
+ from __future__ import annotations
+
+ import re
+-from collections.abc import Mapping, Sequence
++from collections.abc import Collection, Mapping, Sequence
+ from typing import Any
+
+ from .backends.base import PhonemeBackend
+@@ -143,6 +143,7 @@ def _normalize_overrides(
+     | None,
+     language: str,
+     tokens: tuple[LinguisticToken, ...],
++    allowed_symbols: Collection[str] | None = None,
+ ) -> tuple[PronunciationOverride, ...]:
+     if values is None:
+         return ()
+@@ -177,28 +178,42 @@ def _normalize_overrides(
+                 f"pronunciation override span [{override.start}, {override.end}) must cover "
+                 "one or more complete source words"
+             )
+-        _validate_ipa(override.phonemes, text[override.start : override.end], "explicit override")
++        _validate_ipa(
++            override.phonemes,
++            text[override.start : override.end],
++            "explicit override",
++            allowed_symbols,
++        )
+         previous_end = override.end
+     return tuple(overrides)
+
+
+-def _validate_ipa(phonemes: str, source_text: str, source_name: str) -> str:
++def _validate_ipa(
++    phonemes: str,
++    source_text: str,
++    source_name: str,
++    allowed_symbols: Collection[str] | None = None,
++) -> str:
+     value = phonemes.strip()
++    symbols = SYMBOL_TO_ID if allowed_symbols is None else allowed_symbols
+     for symbol in value:
+-        if not symbol.isspace() and symbol not in SYMBOL_TO_ID:
++        if not symbol.isspace() and symbol not in symbols:
+             raise ValueError(
+                 f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
+                 f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
+             )
+-    prepared = prepare_phoneme_text(value)
+-    _ids, dropped = encode_phonemes(prepared)
+-    if dropped:
+-        symbol = dropped[0]
+-        raise ValueError(
+-            f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
+-            f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
+-        )
+-    if not prepared:
++    if allowed_symbols is None:
++        prepared = prepare_phoneme_text(value)
++        _ids, dropped = encode_phonemes(prepared)
++        if dropped:
++            symbol = dropped[0]
++            raise ValueError(
++                f"Pronunciation for {source_text!r} from {source_name!r} contains unsupported "
++                f"Kitten phoneme symbol {symbol!r}. The pronunciation was not silently truncated."
++            )
++        if not prepared:
++            raise ValueError(f"Pronunciation for {source_text!r} from {source_name!r} is empty")
++    elif not value:
+         raise ValueError(f"Pronunciation for {source_text!r} from {source_name!r} is empty")
+     return value
+
+@@ -300,18 +315,18 @@ class KittenG2P:
+         config: KittenG2PConfig | None = None,
+         *,
+         backend: PhonemeBackend | None = None,
++        backend_language: str | None = None,
++        phoneme_symbols: Collection[str] | None = None,
+     ) -> None:
+         """Create a frontend and initialize its owned backend if needed.
+
+-        Parameters
+-        ----------
+-        config:
+-            Language, runtime mode, and optional eSpeak paths and timeout.
+-        backend:
+-            Optional caller-owned backend. Injected backends are not closed by
+-            this instance.
++        ``backend_language`` can select a backend voice independently of the
++        configured lexicon language. ``phoneme_symbols`` validates overrides
++        against a model-specific inventory instead of the Kitten v0.8 codec.
+         """
+         self.config = config or KittenG2PConfig()
++        self._backend_language = backend_language or self.config.language
++        self._phoneme_symbols = frozenset(phoneme_symbols) if phoneme_symbols is not None else None
+         self._owns_backend = backend is None
+         if backend is None:
+             from .backends.espeak import EspeakBackend
+@@ -369,7 +384,11 @@ class KittenG2P:
+
+         aligned_tokens = _normalize_tokens(text, tokens)
+         overrides = _normalize_overrides(
+-            text, pronunciation_overrides, self.config.language, aligned_tokens
++            text,
++            pronunciation_overrides,
++            self.config.language,
++            aligned_tokens,
++            self._phoneme_symbols,
+         )
+         if not self._lexicon_sources and not overrides and not tokens:
+             return self._phonemize_legacy(text)
+@@ -378,7 +397,10 @@ class KittenG2P:
+         explicitly_covered: set[tuple[int, int]] = set()
+         for override in overrides:
+             value = _validate_ipa(
+-                override.phonemes, text[override.start : override.end], "explicit override"
++                override.phonemes,
++                text[override.start : override.end],
++                "explicit override",
++                self._phoneme_symbols,
+             )
+             choices.append(
+                 (
+@@ -423,7 +445,9 @@ class KittenG2P:
+                     break
+             if selected is not None:
+                 source, pronunciation, selector = selected
+-                pronunciation = _validate_ipa(pronunciation, token.text, source.source_name)
++                pronunciation = _validate_ipa(
++                    pronunciation, token.text, source.source_name, self._phoneme_symbols
++                )
+                 reason = (
+                     f"selected {selector} entry from {source.source_type} source"
+                     if selector
+@@ -449,7 +473,9 @@ class KittenG2P:
+                     )
+                 )
+             elif context is not None:
+-                pronunciation = _validate_ipa(context.phonemes, token.text, "context-rule")
++                pronunciation = _validate_ipa(
++                    context.phonemes, token.text, "context-rule", self._phoneme_symbols
++                )
+                 choices.append(
+                     (
+                         token.start,
+@@ -505,7 +531,7 @@ class KittenG2P:
+             fallback = text[cursor:start]
+             if fallback.strip():
+                 generated = _preserve_punctuation(
+-                    fallback, self.backend.phonemize(fallback, language=self.config.language)
++                    fallback, self.backend.phonemize(fallback, language=self._backend_language)
+                 )
+                 if generated:
+                     pieces.append(generated)
+@@ -515,7 +541,7 @@ class KittenG2P:
+         fallback = text[cursor:]
+         if fallback.strip():
+             generated = _preserve_punctuation(
+-                fallback, self.backend.phonemize(fallback, language=self.config.language)
++                fallback, self.backend.phonemize(fallback, language=self._backend_language)
+             )
+             if generated:
+                 pieces.append(generated)
+@@ -533,7 +559,7 @@ class KittenG2P:
+         )
+
+     def _phonemize_legacy(self, text: str) -> PhonemizeResult:
+-        raw = self.backend.phonemize(text, language=self.config.language)
++        raw = self.backend.phonemize(text, language=self._backend_language)
+         prepared = prepare_phoneme_text(raw)
+         ids, dropped = encode_phonemes(prepared)
+         return PhonemizeResult(
+diff --git a/kitteng2p/data/tts2/profiles.json b/kitteng2p/data/tts2/profiles.json
+new file mode 100644
+index 0000000..7d50c4b
+--- /dev/null
++++ b/kitteng2p/data/tts2/profiles.json
+@@ -0,0 +1,59 @@
++{
++  "schema_version": 1,
++  "framing": {
++    "prefix_id": 0,
++    "suffix_ids": [10, 0]
++  },
++  "families": {
++    "nano": {
++      "phonemizer_version": "v1",
++      "vocabulary": "vocab_v1.json",
++      "languages": {
++        "en": "en-us",
++        "de": "de",
++        "es": "es",
++        "fr": "fr-fr",
++        "hi": "hi",
++        "it": "it",
++        "pt": "pt-br",
++        "ru": "ru"
++      }
++    },
++    "pico": {
++      "phonemizer_version": "v1",
++      "vocabulary": "vocab_v1.json",
++      "languages": {
++        "en": "en-us",
++        "de": "de",
++        "es": "es",
++        "fr": "fr-fr",
++        "hi": "hi",
++        "it": "it",
++        "pt": "pt-br",
++        "ru": "ru"
++      }
++    },
++    "mini": {
++      "phonemizer_version": "v2",
++      "vocabulary": "vocab_v2.json",
++      "languages": {
++        "da": "da",
++        "de": "de",
++        "en": "en-us",
++        "es": "es",
++        "fi": "fi",
++        "fr": "fr-fr",
++        "hi": "hi",
++        "it": "it",
++        "ja": "ja",
++        "ko": "ko",
++        "nl": "nl",
++        "pt": "pt-br",
++        "ru": "ru",
++        "sv": "sv",
++        "sw": "sw",
++        "tr": "tr"
++      }
++    }
++  }
++}
+diff --git a/kitteng2p/data/tts2/vocab_v1.json b/kitteng2p/data/tts2/vocab_v1.json
+new file mode 100644
+index 0000000..aad9ae3
+--- /dev/null
++++ b/kitteng2p/data/tts2/vocab_v1.json
+@@ -0,0 +1,121 @@
++{
++  ";": 1,
++  ":": 2,
++  ",": 3,
++  ".": 4,
++  "!": 5,
++  "?": 6,
++  "—": 9,
++  "…": 10,
++  "\"": 11,
++  "(": 12,
++  ")": 13,
++  "“": 14,
++  "”": 15,
++  " ": 16,
++  "̃": 17,
++  "ʣ": 18,
++  "ʥ": 19,
++  "ʦ": 20,
++  "ʨ": 21,
++  "ᵝ": 22,
++  "ꭧ": 23,
++  "A": 24,
++  "I": 25,
++  "O": 31,
++  "Q": 33,
++  "S": 35,
++  "T": 36,
++  "W": 39,
++  "Y": 41,
++  "ᵊ": 42,
++  "a": 43,
++  "b": 44,
++  "c": 45,
++  "d": 46,
++  "e": 47,
++  "f": 48,
++  "h": 50,
++  "i": 51,
++  "j": 52,
++  "k": 53,
++  "l": 54,
++  "m": 55,
++  "n": 56,
++  "o": 57,
++  "p": 58,
++  "q": 59,
++  "r": 60,
++  "s": 61,
++  "t": 62,
++  "u": 63,
++  "v": 64,
++  "w": 65,
++  "x": 66,
++  "y": 67,
++  "z": 68,
++  "ɑ": 69,
++  "ɐ": 70,
++  "ɒ": 71,
++  "æ": 72,
++  "β": 75,
++  "ɔ": 76,
++  "ɕ": 77,
++  "ç": 78,
++  "ɖ": 80,
++  "ð": 81,
++  "ʤ": 82,
++  "ə": 83,
++  "ɚ": 85,
++  "ɛ": 86,
++  "ɜ": 87,
++  "ɟ": 90,
++  "ɡ": 92,
++  "ɥ": 99,
++  "ɨ": 101,
++  "ɪ": 102,
++  "ʝ": 103,
++  "ɯ": 110,
++  "ɰ": 111,
++  "ŋ": 112,
++  "ɳ": 113,
++  "ɲ": 114,
++  "ɴ": 115,
++  "ø": 116,
++  "ɸ": 118,
++  "θ": 119,
++  "œ": 120,
++  "ɹ": 123,
++  "ɾ": 125,
++  "ɻ": 126,
++  "ʁ": 128,
++  "ɽ": 129,
++  "ʂ": 130,
++  "ʃ": 131,
++  "ʈ": 132,
++  "ʧ": 133,
++  "ʊ": 135,
++  "ʋ": 136,
++  "ʌ": 138,
++  "ɣ": 139,
++  "ɤ": 140,
++  "χ": 142,
++  "ʎ": 143,
++  "ʒ": 147,
++  "ʔ": 148,
++  "ˈ": 156,
++  "ˌ": 157,
++  "ː": 158,
++  "ʰ": 162,
++  "ʲ": 164,
++  "↓": 169,
++  "→": 171,
++  "↗": 172,
++  "↘": 173,
++  "ᵻ": 177,
++  "ʕ": 7,
++  "ħ": 8,
++  "ˤ": 26,
++  "ʑ": 27,
++  "ʏ": 28
++}
+diff --git a/kitteng2p/data/tts2/vocab_v2.json b/kitteng2p/data/tts2/vocab_v2.json
+new file mode 100644
+index 0000000..41ae819
+--- /dev/null
++++ b/kitteng2p/data/tts2/vocab_v2.json
+@@ -0,0 +1,122 @@
++{
++  ";": 1,
++  ":": 2,
++  ",": 3,
++  ".": 4,
++  "!": 5,
++  "?": 6,
++  "—": 9,
++  "…": 10,
++  "\"": 11,
++  "(": 12,
++  ")": 13,
++  "“": 14,
++  "”": 15,
++  " ": 16,
++  "̃": 17,
++  "ʣ": 18,
++  "ʥ": 19,
++  "ʦ": 20,
++  "ʨ": 21,
++  "ᵝ": 22,
++  "ꭧ": 23,
++  "A": 24,
++  "I": 25,
++  "O": 31,
++  "Q": 33,
++  "S": 35,
++  "T": 36,
++  "W": 39,
++  "Y": 41,
++  "ᵊ": 42,
++  "a": 43,
++  "b": 44,
++  "c": 45,
++  "d": 46,
++  "e": 47,
++  "f": 48,
++  "h": 50,
++  "i": 51,
++  "j": 52,
++  "k": 53,
++  "l": 54,
++  "m": 55,
++  "n": 56,
++  "o": 57,
++  "p": 58,
++  "q": 59,
++  "r": 60,
++  "s": 61,
++  "t": 62,
++  "u": 63,
++  "v": 64,
++  "w": 65,
++  "x": 66,
++  "y": 67,
++  "z": 68,
++  "ɑ": 69,
++  "ɐ": 70,
++  "ɒ": 71,
++  "æ": 72,
++  "β": 75,
++  "ɔ": 76,
++  "ɕ": 77,
++  "ç": 78,
++  "ɖ": 80,
++  "ð": 81,
++  "ʤ": 82,
++  "ə": 83,
++  "ɚ": 85,
++  "ɛ": 86,
++  "ɜ": 87,
++  "ɟ": 90,
++  "ɡ": 92,
++  "ɥ": 99,
++  "ɨ": 101,
++  "ɪ": 102,
++  "ʝ": 103,
++  "ɯ": 110,
++  "ɰ": 111,
++  "ŋ": 112,
++  "ɳ": 113,
++  "ɲ": 114,
++  "ɴ": 115,
++  "ø": 116,
++  "ɸ": 118,
++  "θ": 119,
++  "œ": 120,
++  "ɹ": 123,
++  "ɾ": 125,
++  "ɻ": 126,
++  "ʁ": 128,
++  "ɽ": 129,
++  "ʂ": 130,
++  "ʃ": 131,
++  "ʈ": 132,
++  "ʧ": 133,
++  "ʊ": 135,
++  "ʋ": 136,
++  "ʌ": 138,
++  "ɣ": 139,
++  "ɤ": 140,
++  "χ": 142,
++  "ʎ": 143,
++  "ʒ": 147,
++  "ʔ": 148,
++  "ˈ": 156,
++  "ˌ": 157,
++  "ː": 158,
++  "ʰ": 162,
++  "ʲ": 164,
++  "↓": 169,
++  "→": 171,
++  "↗": 172,
++  "↘": 173,
++  "ᵻ": 177,
++  "ʕ": 7,
++  "ħ": 8,
++  "ˤ": 26,
++  "ʑ": 27,
++  "ʏ": 28,
++  "ʉ": 29
++}
+diff --git a/kitteng2p/profiles.py b/kitteng2p/profiles.py
+new file mode 100644
+index 0000000..374ab4e
+--- /dev/null
++++ b/kitteng2p/profiles.py
+@@ -0,0 +1,54 @@
++from __future__ import annotations
++
++import json
++from collections.abc import Mapping
++from dataclasses import dataclass
++from functools import cache
++from importlib.resources import files
++from types import MappingProxyType
++from typing import Literal
++
++
++@dataclass(frozen=True, slots=True)
++class KittenTTS2Profile:
++    family: str
++    language: str
++    phonemizer_version: Literal["v1", "v2"]
++    espeak_language: str
++    vocabulary: Mapping[str, int]
++    frame_prefix_id: int
++    frame_suffix_ids: tuple[int, ...]
++
++
++@cache
++def load_tts2_profile(family: str, language: str) -> KittenTTS2Profile:
++    """Load a packaged Kitten TTS 2 family and language profile."""
++    data_dir = files("kitteng2p").joinpath("data", "tts2")
++    with data_dir.joinpath("profiles.json").open(encoding="utf-8") as file:
++        profiles = json.load(file)
++
++    try:
++        family_config = profiles["families"][family]
++    except KeyError as exc:
++        raise ValueError(f"unsupported Kitten TTS 2 family {family!r}") from exc
++    try:
++        espeak_language = family_config["languages"][language]
++    except KeyError as exc:
++        supported = ", ".join(sorted(family_config["languages"]))
++        raise ValueError(
++            f"Kitten TTS 2 {family} does not support language {language!r}; "
++            f"supported languages: {supported}"
++        ) from exc
++
++    with data_dir.joinpath(family_config["vocabulary"]).open(encoding="utf-8") as file:
++        vocabulary = MappingProxyType(json.load(file))
++    framing = profiles["framing"]
++    return KittenTTS2Profile(
++        family=family,
++        language=language,
++        phonemizer_version=family_config["phonemizer_version"],
++        espeak_language=espeak_language,
++        vocabulary=vocabulary,
++        frame_prefix_id=framing["prefix_id"],
++        frame_suffix_ids=tuple(framing["suffix_ids"]),
++    )
+diff --git a/kitteng2p/tts2.py b/kitteng2p/tts2.py
+new file mode 100644
+index 0000000..972330d
+--- /dev/null
++++ b/kitteng2p/tts2.py
+@@ -0,0 +1,200 @@
++from __future__ import annotations
++
++import re
++from collections.abc import Mapping, Sequence
++from dataclasses import replace
++from typing import Any
++
++from .api import KittenG2P
++from .backends.base import PhonemeBackend
++from .config import KittenG2PConfig
++from .profiles import KittenTTS2Profile, load_tts2_profile
++from .types import (
++    LinguisticToken,
++    PhonemizeResult,
++    PronunciationDiagnostic,
++    PronunciationOverride,
++)
++
++_V1_FOLD = {
++    "\u032a": "",
++    "\u0329": "",
++    "\u030d": "",
++    "\u032f": "",
++    "\u026d": "l",
++    "\u026b": "l",
++    "\u0275": "ø",
++    "\u03b5": "ɛ",
++    "\u0005": "",
++    "\u0006": "",
++    "\u0007": "",
++    "\u0008": "",
++    "{": "",
++    "}": "",
++    "[": "",
++    "]": "",
++    "\u00bf": "",
++    "\u00a1": "",
++    "\u202f": " ",
++}
++_V2_FOLD_EXTRA = {
++    "\u2009": " ",
++    "\t": " ",
++    "«": "",
++    "»": "",
++    "‘": "",
++    "’": "",
++    "'": "",
++    "~": "",
++    "·": "",
++    "#": "",
++    "g": "ɡ",
++}
++_TEXT_MAP = {
++    "hi": {"।": ".", "॥": "."},
++    "ar": {"؟": "?"},
++}
++_HI_FLAP = re.compile("[ड़ढ़]|[डढ]़")
++_CJK_STRIP = frozenset("-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
++_WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
++
++
++class KittenTTS2G2P:
++    """Convert prepared text to model-specific Kitten TTS 2 phonemes and IDs."""
++
++    def __init__(
++        self,
++        family: str,
++        language: str,
++        config: KittenG2PConfig | None = None,
++        *,
++        backend: PhonemeBackend | None = None,
++    ) -> None:
++        self.profile: KittenTTS2Profile = load_tts2_profile(family, language)
++        self.config = replace(
++            config or KittenG2PConfig(language=language),
++            language=language,
++        )
++        self._frontend = KittenG2P(
++            self.config,
++            backend=backend,
++            backend_language=self.profile.espeak_language,
++            phoneme_symbols=self.profile.vocabulary,
++        )
++        self._closed = False
++
++    @property
++    def backend(self) -> Any:
++        return self._frontend.backend
++
++    @property
++    def pronunciation_identity(self) -> tuple[dict[str, str | None], ...]:
++        return self._frontend.pronunciation_identity
++
++    def phonemize_prepared(
++        self,
++        text: str,
++        *,
++        tokens: (
++            Sequence[LinguisticToken | Mapping[str, Any]]
++            | LinguisticToken
++            | Mapping[str, Any]
++            | None
++        ) = None,
++        pronunciation_overrides: (
++            Sequence[PronunciationOverride | Mapping[str, Any]]
++            | PronunciationOverride
++            | Mapping[str, Any]
++            | None
++        ) = None,
++    ) -> PhonemizeResult:
++        if self._closed:
++            raise RuntimeError("KittenTTS2G2P is closed")
++        if not isinstance(text, str):
++            raise TypeError("prepared text must be a string")
++
++        backend_text = text
++        if self.profile.phonemizer_version == "v2":
++            for source, target in _TEXT_MAP.get(self.profile.language, {}).items():
++                backend_text = backend_text.replace(source, target)
++
++        result = self._frontend.phonemize_prepared(
++            backend_text,
++            tokens=tokens,
++            pronunciation_overrides=pronunciation_overrides,
++        )
++        folded = self._fold(result.raw_phonemes, text)
++        dropped = tuple(
++            dict.fromkeys(symbol for symbol in folded if symbol not in self.profile.vocabulary)
++        )
++        phonemes = "".join(symbol for symbol in folded if symbol in self.profile.vocabulary)
++        ids = tuple(self.profile.vocabulary[symbol] for symbol in phonemes)
++        framed_ids = (
++            self.profile.frame_prefix_id,
++            *ids,
++            *self.profile.frame_suffix_ids,
++        )
++
++        words = tuple(match.group() for match in _WORD_RE.finditer(text))
++        representable = any(
++            not symbol.isspace() and symbol in self.profile.vocabulary for symbol in phonemes
++        )
++        unpronounceable = words if words and not representable else ()
++        diagnostics = list(result.diagnostics)
++        if dropped:
++            diagnostics.append(
++                PronunciationDiagnostic(
++                    code="unrepresentable_symbols",
++                    message=(
++                        "Dropped phoneme symbols absent from the "
++                        f"{self.profile.family} vocabulary: {dropped!r}"
++                    ),
++                )
++            )
++        if unpronounceable:
++            diagnostics.append(
++                PronunciationDiagnostic(
++                    code="unpronounceable_words",
++                    message=(f"No representable phonemes were produced for: {unpronounceable!r}"),
++                )
++            )
++
++        return PhonemizeResult(
++            text=text,
++            raw_phonemes=result.raw_phonemes,
++            phonemes=phonemes,
++            token_ids=framed_ids,
++            language=self.profile.language,
++            dropped_symbols=dropped,
++            pronunciation_trace=result.pronunciation_trace,
++            diagnostics=tuple(diagnostics),
++            unpronounceable_words=unpronounceable,
++        )
++
++    def _fold(self, phonemes: str, source_text: str) -> str:
++        folds = _V1_FOLD
++        if self.profile.phonemizer_version == "v2":
++            folds = {**_V1_FOLD, **_V2_FOLD_EXTRA}
++        for source, target in folds.items():
++            phonemes = phonemes.replace(source, target)
++
++        if self.profile.phonemizer_version == "v2" and self.profile.language == "hi":
++            phonemes = phonemes.replace("r.h", "ɽʰ")
++            phonemes = re.sub(r"r\.(?=[^\s.,?!;:…])", "ɽ", phonemes)
++            if _HI_FLAP.search(source_text):
++                phonemes = phonemes.replace("r.", "ɽ")
++        if self.profile.phonemizer_version == "v2" and self.profile.language in {"ja", "zh"}:
++            phonemes = "".join(symbol for symbol in phonemes if symbol not in _CJK_STRIP)
++        return phonemes
++
++    def close(self) -> None:
++        if self._closed:
++            return
++        self._frontend.close()
++        self._closed = True
++
++    def __enter__(self) -> KittenTTS2G2P:
++        return self
++
++    def __exit__(self, *_: object) -> None:
++        self.close()
+diff --git a/kitteng2p/types.py b/kitteng2p/types.py
+index 1d61ef4..be56cc5 100644
+--- a/kitteng2p/types.py
++++ b/kitteng2p/types.py
+@@ -164,6 +164,7 @@ class PhonemizeResult:
+     dropped_symbols: tuple[str, ...] = ()
+     pronunciation_trace: tuple[PronunciationTrace, ...] = ()
+     diagnostics: tuple[PronunciationDiagnostic, ...] = ()
++    unpronounceable_words: tuple[str, ...] = ()
+
+     @property
+     def ids(self) -> tuple[int, ...]:
+diff --git a/pyproject.toml b/pyproject.toml
+index 59d3b7a..79ec82c 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -61,7 +61,7 @@ where = ["."]
+ include = ["kitteng2p*"]
+
+ [tool.setuptools.package-data]
+-kitteng2p = ["py.typed"]
++kitteng2p = ["py.typed", "data/tts2/*.json"]
+
+ [tool.setuptools_scm]
+ fallback_version = "0.1.dev0"
+diff --git a/tests/test_packaging.py b/tests/test_packaging.py
+index 9ff9545..b41d8ee 100644
+--- a/tests/test_packaging.py
++++ b/tests/test_packaging.py
+@@ -15,7 +15,10 @@ def test_distribution_metadata_contract():
+     assert project["name"] == "kitteng2p"
+     assert project["requires-python"] == ">=3.10"
+     assert project["dynamic"] == ["version"]
+-    assert data["tool"]["setuptools"]["package-data"]["kitteng2p"] == ["py.typed"]
++    assert data["tool"]["setuptools"]["package-data"]["kitteng2p"] == [
++        "py.typed",
++        "data/tts2/*.json",
++    ]
+     assert project["scripts"]["kitteng2p"] == "kitteng2p.__main__:main"
+
+     runtime = [Requirement(value) for value in project["dependencies"]]
+diff --git a/tests/test_tts2_api.py b/tests/test_tts2_api.py
+new file mode 100644
+index 0000000..402dd1c
+--- /dev/null
++++ b/tests/test_tts2_api.py
+@@ -0,0 +1,121 @@
++from __future__ import annotations
++
++from dataclasses import dataclass
++from pathlib import Path
++
++from g2lex.format import pack_typed
++
++from kitteng2p import (
++    KittenG2PConfig,
++    KittenTTS2G2P,
++    PronunciationOverride,
++)
++
++
++@dataclass
++class FakeBackend:
++    output: str = "hə"
++    calls: list[tuple[str, str]] | None = None
++    close_calls: int = 0
++
++    def __post_init__(self) -> None:
++        if self.calls is None:
++            self.calls = []
++
++    def phonemize(self, text: str, *, language: str) -> str:
++        assert self.calls is not None
++        self.calls.append((text, language))
++        return self.output
++
++    def close(self) -> None:
++        self.close_calls += 1
++
++
++def test_model_profile_encodes_with_its_vocabulary_and_reports_dropped_symbols() -> None:
++    nano_backend = FakeBackend("həʉg🙂")
++    with KittenTTS2G2P("nano", "en", backend=nano_backend) as nano:
++        nano_result = nano.phonemize_prepared("text")
++
++    mini_backend = FakeBackend("həʉg🙂")
++    with KittenTTS2G2P("mini", "en", backend=mini_backend) as mini:
++        mini_result = mini.phonemize_prepared("text")
++
++    assert nano_result.phonemes == "hə"
++    assert nano_result.dropped_symbols == ("ʉ", "g", "🙂")
++    assert nano_result.token_ids == (
++        0,
++        nano.profile.vocabulary["h"],
++        nano.profile.vocabulary["ə"],
++        10,
++        0,
++    )
++    assert mini_result.phonemes == "həʉɡ"
++    assert mini_result.dropped_symbols == ("🙂",)
++    assert mini_result.token_ids == (
++        0,
++        mini.profile.vocabulary["h"],
++        mini.profile.vocabulary["ə"],
++        mini.profile.vocabulary["ʉ"],
++        mini.profile.vocabulary["ɡ"],
++        10,
++        0,
++    )
++    assert nano_backend.calls == [("text", "en-us")]
++    assert mini_backend.calls == [("text", "en-us")]
++
++
++def test_model_profile_accepts_model_representable_pronunciation_overrides() -> None:
++    backend = FakeBackend("ignored")
++    with KittenTTS2G2P("mini", "en", backend=backend) as g2p:
++        result = g2p.phonemize_prepared(
++            "x",
++            pronunciation_overrides=(PronunciationOverride(0, 1, "ʉ"),),
++        )
++
++    assert result.phonemes == "ʉ"
++    assert result.token_ids == (0, 29, 10, 0)
++    assert backend.calls == []
++
++
++def test_lexicon_hit_and_espeak_fallback_are_both_used(tmp_path: Path) -> None:
++    path = tmp_path / "words.g2lex"
++    path.write_bytes(
++        pack_typed(
++            {"hello": "hə"},
++            metadata={"language": "en", "phoneme_encoding": "ipa", "display_name": "test"},
++        )
++    )
++    backend = FakeBackend("wɜːld")
++    config = KittenG2PConfig(g2lex_files=(path,))
++
++    with KittenTTS2G2P("nano", "en", config, backend=backend) as g2p:
++        result = g2p.phonemize_prepared("hello world")
++
++    assert result.pronunciation_trace[0].source == "local-g2lex"
++    assert result.pronunciation_trace[1].source == "espeak"
++    assert backend.calls == [(" world", "en-us")]
++    assert result.phonemes == "hə wɜːld"
++
++
++def test_unpronounceable_words_and_unrepresentable_symbols_are_reported() -> None:
++    backend = FakeBackend("🙂")
++    with KittenTTS2G2P("nano", "en", backend=backend) as g2p:
++        result = g2p.phonemize_prepared("unknown")
++
++    assert result.phonemes == ""
++    assert result.dropped_symbols == ("🙂",)
++    assert result.unpronounceable_words == ("unknown",)
++    assert {item.code for item in result.diagnostics} == {
++        "unpronounceable_words",
++        "unrepresentable_symbols",
++    }
++
++
++def test_close_is_idempotent_and_injected_backend_remains_caller_owned() -> None:
++    backend = FakeBackend()
++    g2p = KittenTTS2G2P("nano", "en", backend=backend)
++
++    g2p.close()
++    g2p.close()
++
++    assert backend.close_calls == 0
+diff --git a/tests/test_tts2_profiles.py b/tests/test_tts2_profiles.py
+new file mode 100644
+index 0000000..77d5d5f
+--- /dev/null
++++ b/tests/test_tts2_profiles.py
+@@ -0,0 +1,67 @@
++from __future__ import annotations
++
++import pytest
++
++from kitteng2p import load_tts2_profile
++
++
++@pytest.mark.parametrize(
++    ("family", "languages", "version"),
++    [
++        ("nano", {"en", "de", "es", "fr", "hi", "it", "pt", "ru"}, "v1"),
++        ("pico", {"en", "de", "es", "fr", "hi", "it", "pt", "ru"}, "v1"),
++        (
++            "mini",
++            {
++                "da",
++                "de",
++                "en",
++                "es",
++                "fi",
++                "fr",
++                "hi",
++                "it",
++                "ja",
++                "ko",
++                "nl",
++                "pt",
++                "ru",
++                "sv",
++                "sw",
++                "tr",
++            },
++            "v2",
++        ),
++    ],
++)
++def test_packaged_tts2_profiles_preserve_family_language_contract(
++    family: str, languages: set[str], version: str
++) -> None:
++    profile = load_tts2_profile(family, "en")
++
++    assert profile.family == family
++    assert profile.phonemizer_version == version
++    assert profile.frame_prefix_id == 0
++    assert profile.frame_suffix_ids == (10, 0)
++    assert {language for language in languages if _supports(family, language)} == languages
++    assert profile.espeak_language == "en-us"
++    assert profile.vocabulary[" "] == 16
++    if family == "mini":
++        assert profile.vocabulary["ʉ"] == 29
++    else:
++        assert "ʉ" not in profile.vocabulary
++
++
++def _supports(family: str, language: str) -> bool:
++    try:
++        load_tts2_profile(family, language)
++    except ValueError:
++        return False
++    return True
++
++
++def test_tts2_profile_rejects_unknown_family_and_unsupported_language() -> None:
++    with pytest.raises(ValueError, match="unsupported Kitten TTS 2 family"):
++        load_tts2_profile("large", "en")
++    with pytest.raises(ValueError, match="does not support language"):
++        load_tts2_profile("nano", "ja")

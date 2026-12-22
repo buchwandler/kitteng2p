@@ -1,0 +1,65 @@
+schema_version: 1
+object_type: commit_audit_sheet
+versioning:
+  schema_version: 1
+  revision: 3
+release_version: 0.2.0
+git_base_ref: v0.1.4
+git_base_sha: df8d0253055439cc2cd32f294b289cf9ec15dc80
+git_head_ref: HEAD
+git_head_sha: 5f36b7ae8b0184464bcd53e90dee9cceca5ed375
+git_range: df8d0253055439cc2cd32f294b289cf9ec15dc80..5f36b7ae8b0184464bcd53e90dee9cceca5ed375
+commit_count: 1
+rows:
+  - sha: 5f36b7ae8b0184464bcd53e90dee9cceca5ed375
+    source_ref: git:5f36b7ae8b0184464bcd53e90dee9cceca5ed375
+    short_sha: 5f36b7a
+    changed_paths:
+      - README.md
+      - docs/api.md
+      - docs/architecture.md
+      - docs/codec.md
+      - kitteng2p/__init__.py
+      - kitteng2p/api.py
+      - kitteng2p/data/tts2/profiles.json
+      - kitteng2p/data/tts2/vocab_v1.json
+      - kitteng2p/data/tts2/vocab_v2.json
+      - kitteng2p/profiles.py
+      - kitteng2p/tts2.py
+      - kitteng2p/types.py
+      - pyproject.toml
+      - tests/test_packaging.py
+      - tests/test_tts2_api.py
+      - tests/test_tts2_profiles.py
+    stats:
+      files_changed: 16
+      insertions: 887
+      deletions: 37
+    inspected: true
+    inspected_paths:
+      - README.md
+      - docs/api.md
+      - docs/architecture.md
+      - docs/codec.md
+      - kitteng2p/__init__.py
+      - kitteng2p/api.py
+      - kitteng2p/data/tts2/profiles.json
+      - kitteng2p/data/tts2/vocab_v1.json
+      - kitteng2p/data/tts2/vocab_v2.json
+      - kitteng2p/profiles.py
+      - kitteng2p/tts2.py
+      - kitteng2p/types.py
+      - pyproject.toml
+      - tests/test_packaging.py
+      - tests/test_tts2_api.py
+      - tests/test_tts2_profiles.py
+    observed_behavior:
+      Adds model-specific multilingual TTS 2 profiles and frontend
+      with vocabulary encoding, eSpeak language selection, pronunciation overrides,
+      lexicons, and diagnostics.
+    public_impact: public
+    decision: accepted
+    stale: false
+    evidence_subject: "feat:  kitten tts 2 profile"
+    target_entry_id: entry-0001
+    notes: ""
